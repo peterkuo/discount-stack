@@ -70,3 +70,11 @@ node tools/preview.mjs
 
 - 目前為 `v001 · Beta` 本機已驗收狀態，**待 GH 發布員單線建倉與 Pages 發布**。
 - 日後若要從 `Beta` 轉正（移除 `Beta` 標記），須先通過 [Persona QA](../webapp-kit/docs/PERSONA-QA.md) 5 角色黑盒假人驗貨。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T12:22:01.864Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/discount-stack（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/discount-stack/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs discount-stack --sync --queue` 投遞至 `webApps` 待合批收錄。
