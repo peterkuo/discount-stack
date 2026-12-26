@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Discount Stacker — calculate stacked percent discounts, spend-X-save-Y coupons, free gifts, top-up gaps and tax-included vs pre-tax totals offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Discount Stacker">
+  <meta property="og:description" content="Calculate stacked discounts, tiered coupons, free-gift thresholds, top-up gaps and tax modes offline.">
+  <title>Discount Stacker</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./engine.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle">Discount Stacker</strong>
+        <span class="meta-line" dir="ltr"><small id="version"></small> <small class="author-tag">by TaiOne</small></span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Live Result Hero -->
+      <section class="card hero" aria-labelledby="payLabel">
+        <div class="hero-top">
+          <div>
+            <div class="hero-eyebrow" id="payLabel" data-text="finalPay">Final to pay</div>
+            <output id="finalPay" class="hero-amount" dir="ltr">$0</output>
+          </div>
+          <div class="hero-badge" id="effectiveBadge" dir="ltr">0% off</div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-item">
+            <span class="stat-label" data-text="youSave">You save</span>
+            <strong id="youSave" class="stat-val accent" dir="ltr">$0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label" data-text="originalTotal">Original</span>
+            <strong id="originalTotal" class="stat-val muted-strike" dir="ltr">$0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label" data-text="taxLabel">Tax</span>
+            <strong id="taxAmount" class="stat-val" dir="ltr">$0</strong>
+          </div>
+        </div>
+
+        <div class="waterfall" aria-hidden="true">
+          <span id="barPay" class="bar-seg seg-pay"></span>
+          <span id="barSave" class="bar-seg seg-save"></span>
+          <span id="barTax" class="bar-seg seg-tax"></span>
+        </div>
+        <div class="waterfall-legend">
+          <span><i class="dot dot-pay"></i><span data-text="legendPay">Net price</span></span>
+          <span><i class="dot dot-save"></i><span data-text="legendSave">Saved</span></span>
+          <span id="legendTaxWrap"><i class="dot dot-tax"></i><span data-text="taxLabel">Tax</span></span>
+          <span id="giftIncludedNote" class="gift-pill" hidden></span>
+        </div>
+
+        <div id="bestOrderBanner" class="insight-banner" hidden>
+          <span id="bestOrderText"></span>
+          <button id="applyBestOrder" type="button" class="pill-btn primary-pill" data-text="useBetterOrder">Use better order</button>
+        </div>
+
+        <div class="hero-actions">
+          <button id="copySummary" type="button" class="secondary-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="saveScenario" type="button" class="secondary-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span data-text="saveSnapshot">Save to compare</span>
+          </button>
+          <button id="resetAll" type="button" class="ghost-btn danger-text" data-text="clear">Clear</button>
+        </div>
+
+        <details class="ledger-details" id="ledgerDetails">
+          <summary data-text="breakdownTitle">Step-by-step breakdown</summary>
+          <ol id="breakdownList" class="ledger-list"></ol>
+        </details>
+      </section>
+
+      <!-- Workspace Controls -->
+      <div class="workspace">
+        <!-- Quick Scenario Presets -->
+        <div class="preset-bar" role="group" aria-label="Sample scenarios">
+          <span class="preset-label" data-text="presetsLabel">Examples</span>
+          <button id="presetDept" type="button" class="chip-btn" data-text="presetDept">Dept store</button>
+          <button id="presetMega" type="button" class="chip-btn" data-text="presetMega">Mega sale</button>
+          <button id="presetTaxFree" type="button" class="chip-btn" data-text="presetTaxFree">Tax-free</button>
+        </div>
+
+        <!-- Cart Subtotal & Tax Mode -->
+        <section class="card">
+          <div class="field-row">
+            <div class="field grow">
+              <label for="subtotalInput" data-text="subtotalLabel">Subtotal / Sticker price</label>
+              <div class="money-input" dir="ltr">
+                <span id="currencyPrefix" class="affix">$</span>
+                <input id="subtotalInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" autocomplete="off">
+              </div>
+              <div class="quick-adds" dir="ltr">
+                <button id="quickPlus100" type="button" class="mini-chip">+100</button>
+                <button id="quickPlus500" type="button" class="mini-chip">+500</button>
+                <button id="quickPlus1000" type="button" class="mini-chip">+1000</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tax-row">
+            <div class="seg-control" role="radiogroup" aria-labelledby="taxModeLabel">
+              <span id="taxModeLabel" class="sr-only" data-text="taxModeLabel">Tax mode</span>
+              <button id="taxIncludedBtn" type="button" role="radio" aria-checked="true" data-text="taxIncluded">Tax included</button>
+              <button id="taxExcludedBtn" type="button" role="radio" aria-checked="false" data-text="taxExcluded">Pre-tax</button>
+              <button id="taxNoneBtn" type="button" role="radio" aria-checked="false" data-text="taxNone">No tax</button>
+            </div>
+            <div class="tax-rate-wrap" id="taxRateWrap" dir="ltr">
+              <label for="taxRateInput" class="sr-only" data-text="taxRateLabel">Tax rate</label>
+              <input id="taxRateInput" type="number" inputmode="decimal" min="0" max="100" step="0.1">
+              <span class="affix">%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Discount Stack -->
+        <section class="card">
+          <div class="section-head">
+            <h2 data-text="stackTitle">Discount stack</h2>
+            <div class="basis-toggle">
+              <label for="thresholdBasis" data-text="basisLabel">Thresholds use</label>
+              <select id="thresholdBasis">
+                <option value="current" data-text="basisCurrent">Current subtotal</option>
+                <option value="original" data-text="basisOriginal">Original price</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="layersList" class="layers-list"></div>
+          <p id="emptyLayers" class="empty-hint" data-text="emptyLayers" hidden>No discounts yet. Add a layer below to start stacking.</p>
+
+          <div class="add-row">
+            <button id="addPercent" type="button" class="add-pill">+ <span data-text="typePercent">% off</span></button>
+            <button id="addThreshold" type="button" class="add-pill">+ <span data-text="typeThreshold">Spend X save Y</span></button>
+            <button id="addFixed" type="button" class="add-pill">+ <span data-text="typeFixed">Fixed coupon</span></button>
+            <button id="addGift" type="button" class="add-pill">+ <span data-text="typeGift">Free gift</span></button>
+          </div>
+        </section>
+
+        <!-- Threshold & Top-up Radar -->
+        <section class="card" id="radarCard">
+          <div class="section-head">
+            <h2 data-text="radarTitle">Threshold &amp; top-up check</h2>
+          </div>
+          <div id="radarList" class="radar-list"></div>
+        </section>
+
+        <!-- Saved Scenarios Comparison -->
+        <section class="card" id="savedCard">
+          <div class="section-head">
+            <h2 data-text="savedTitle">Saved comparisons</h2>
+            <button id="clearSaved" type="button" class="text-btn" data-text="clearSaved" hidden>Clear list</button>
+          </div>
+          <div id="savedList" class="saved-list"></div>
+          <p id="emptySaved" class="empty-hint" data-text="emptySaved">Save your current stack to compare stores or coupon combinations side by side.</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="undoBar" class="undo-bar" hidden>
+      <span id="undoText"></span>
+      <button id="undoAction" type="button" class="pill-btn" data-text="undo">Undo</button>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-section">
+      <h3 data-text="settingsTitle">Display &amp; backup</h3>
+      <div class="setting-grid">
+        <label class="setting-field">
+          <span data-text="currencyLabel">Currency</span>
+          <select id="currencySelect">
+            <option value="$">$ (USD/CAD/AUD)</option>
+            <option value="NT$">NT$ (TWD)</option>
+            <option value="¥">¥ (JPY/CNY)</option>
+            <option value="€">€ (EUR)</option>
+            <option value="£">£ (GBP)</option>
+            <option value="₩">₩ (KRW)</option>
+            <option value="HK$">HK$ (HKD)</option>
+            <option value="S$">S$ (SGD)</option>
+            <option value="฿">฿ (THB)</option>
+            <option value="₫">₫ (VND)</option>
+            <option value="₹">₹ (INR)</option>
+            <option value="Rp">Rp (IDR)</option>
+          </select>
+        </label>
+        <label class="setting-field">
+          <span data-text="roundingLabel">Rounding</span>
+          <select id="roundingSelect">
+            <option value="auto" data-text="roundAuto">Auto</option>
+            <option value="0" data-text="round0">Whole unit</option>
+            <option value="2" data-text="round2">2 decimals</option>
+          </select>
+        </label>
+      </div>
+      <div class="backup-row">
+        <button id="exportJson" type="button" class="secondary-btn" data-text="exportJson">Export JSON backup</button>
+        <button id="importJsonBtn" type="button" class="secondary-btn" data-text="importJson">Import JSON backup</button>
+        <input id="importJsonFile" type="file" accept="application/json,.json" hidden>
+      </div>
+      <button id="shareLink" type="button" class="secondary-btn full-btn" data-text="shareLink">Copy shareable formula link</button>
+    </div>
+
+    <div class="dialog-section">
+      <h3 data-text="howTitle">How stacking works</h3>
+      <p data-text="howDesc"></p>
+      <p class="privacy-note" data-text="privacyNote"></p>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="discount-stack.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=discount-stack&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+</body>
+</html>

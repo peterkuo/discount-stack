@@ -1,0 +1,5071 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Discount Stacker — calculate stacked percent discounts, spend-X-save-Y coupons, free gifts, top-up gaps and tax-included vs pre-tax totals offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Discount Stacker">
+  <meta property="og:description" content="Calculate stacked discounts, tiered coupons, free-gift thresholds, top-up gaps and tax modes offline.">
+  <title>Discount Stacker</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #f0ede3;
+  --ink: #233029;
+  --ink-soft: #59635c;
+  --accent: #2f5a46;
+  --accent-strong: #224435;
+  --accent-soft: #e2ebe5;
+  --save: #a8512b;
+  --save-soft: #f6e7df;
+  --tax: #5b6d75;
+  --line: #dfddd3;
+  --line-strong: #cbc8bc;
+  --danger: #9f362a;
+  --radius: 14px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.48 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(32px, 5svh, 56px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 20px; }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  overflow-x: clip;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shell {
+  width: min(100%, 66rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.brand strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.author-tag { font-weight: 500; }
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Generic controls */
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+button:hover, select:hover, #offline:hover { filter: brightness(0.97); }
+button:active { filter: brightness(0.91); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#language {
+  max-width: 9.2rem;
+  min-width: 5.5rem;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  border-color: var(--line);
+  background: var(--surface);
+}
+.icon-btn {
+  width: var(--tap-min);
+  padding: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  background: var(--surface);
+  border-color: var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Main Responsive Layout */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(350px, 26.5rem) minmax(0, 1fr);
+    gap: 18px;
+  }
+  .hero {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
+  }
+}
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(35, 48, 41, 0.04);
+}
+.card h2 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Hero Result Card */
+.hero {
+  border-color: var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+.hero-eyebrow {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.hero-amount {
+  display: block;
+  font-size: clamp(1.85rem, 6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.hero-badge {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--save-soft);
+  color: var(--save);
+  font-weight: 700;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.stat-label {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.stat-val {
+  font-size: 0.98rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.stat-val.accent { color: var(--save); }
+.muted-strike {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Waterfall bar */
+.waterfall {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-alt);
+  gap: 2px;
+}
+.bar-seg {
+  display: block;
+  height: 100%;
+  transition: width 0.2s ease;
+}
+.seg-pay { background: var(--accent); }
+.seg-save { background: var(--save); }
+.seg-tax { background: var(--tax); }
+.waterfall-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.waterfall-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.waterfall-legend > span[hidden] { display: none; }
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.dot-pay { background: var(--accent); }
+.dot-save { background: var(--save); }
+.dot-tax { background: var(--tax); }
+.gift-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+/* Best order insight banner */
+.insight-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid #c6d8cd;
+  color: var(--accent-strong);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.insight-banner[hidden] { display: none; }
+
+.pill-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.primary-pill {
+  background: var(--accent);
+  color: #fff;
+}
+.primary-pill:hover { background: var(--accent-strong); filter: none; }
+@media (max-width: 600px) {
+  .pill-btn { min-height: 44px; }
+}
+
+/* Hero Action Row */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.secondary-btn {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.ghost-btn {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.danger-text { color: var(--danger); }
+
+/* Breakdown ledger */
+.ledger-details {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.ledger-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+  list-style: none;
+}
+.ledger-details summary::-webkit-details-marker { display: none; }
+.ledger-details summary::before {
+  content: '▸';
+  margin-inline-end: 6px;
+  font-size: 0.8rem;
+  transition: transform 0.15s ease;
+}
+.ledger-details[open] summary::before { transform: rotate(90deg); }
+.ledger-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.ledger-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.ledger-row span:last-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ledger-row.is-save span:last-child { color: var(--save); }
+.ledger-row.is-muted { opacity: 0.65; }
+.ledger-row.is-final {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+/* Preset chips */
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.preset-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.chip-btn {
+  min-height: 44px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* Subtotal & Tax Controls */
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.field.grow { flex: 1 1 220px; }
+.field label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.money-input {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  background: #fff;
+  padding: 0 12px;
+  min-height: 52px;
+}
+.money-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(47, 90, 70, 0.14);
+}
+.affix {
+  font-weight: 700;
+  color: var(--ink-soft);
+  user-select: none;
+  flex-shrink: 0;
+}
+.money-input input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 8px 6px;
+  outline: none;
+}
+.quick-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mini-chip {
+  min-height: 36px;
+  min-width: 56px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .mini-chip { min-height: 44px; }
+}
+
+.tax-row {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.seg-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  gap: 2px;
+  max-width: 100%;
+}
+.seg-control button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.seg-control button[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+@media (max-width: 600px) {
+  .seg-control { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .seg-control button { min-height: 44px; padding-inline: 6px; font-size: 0.82rem; overflow-wrap: anywhere; }
+}
+.tax-rate-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  padding: 0 8px;
+  min-height: 44px;
+}
+.tax-rate-wrap[hidden] { display: none; }
+.tax-rate-wrap input {
+  width: 4rem;
+  border: 0;
+  background: transparent;
+  text-align: end;
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  padding: 6px 0;
+}
+
+/* Section Head */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.basis-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  max-width: 100%;
+}
+.basis-toggle select {
+  min-height: 40px;
+  padding: 4px 8px;
+  font-size: 0.84rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .basis-toggle select { min-height: 44px; }
+}
+
+/* Layers List */
+.layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.layer-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.15s ease;
+}
+.layer-card.is-disabled { opacity: 0.58; }
+.layer-card.is-unmet { border-style: dashed; border-color: #c59b7d; background: #faf5f0; }
+
+.layer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.layer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.layer-card.is-disabled .step-num { background: var(--ink-soft); }
+.layer-card.is-unmet .step-num { background: #a87b59; }
+.layer-card[data-type="gift"] .step-num { background: #5b6d75; }
+
+.toggle-check {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.type-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.layer-label-input {
+  flex: 1 1 90px;
+  min-width: 70px;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 4px 2px;
+  min-height: 36px;
+}
+.layer-label-input:focus {
+  border-bottom-color: var(--accent);
+  outline: none;
+}
+
+.layer-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.impact-tag {
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.impact-save { background: var(--save-soft); color: var(--save); }
+.impact-warn { background: #efe2d5; color: #7e4b23; }
+.impact-gift { background: var(--accent-soft); color: var(--accent-strong); }
+.impact-off { background: var(--surface-alt); color: var(--ink-soft); }
+
+.mini-icon-btn {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+}
+@media (max-width: 600px) {
+  .mini-icon-btn { min-width: 44px; min-height: 44px; }
+}
+.mini-icon-btn.del:hover { color: var(--danger); border-color: #d9b2ad; }
+
+.layer-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  max-width: 100%;
+}
+.inline-field input[type="number"] {
+  width: 5.8rem;
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: #fff;
+  padding: 4px 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .inline-field input[type="number"] { min-height: 44px; }
+}
+.inline-field input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.zhe-hint {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.quick-pct {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tiny-chip {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .tiny-chip { min-height: 44px; }
+}
+
+/* Add Layer Row */
+.add-row {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.add-pill {
+  flex: 1 1 130px;
+  min-height: 44px;
+  border: 1.5px dashed var(--line-strong);
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 0.86rem;
+  font-weight: 600;
+  border-radius: 11px;
+}
+.add-pill:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  border-style: solid;
+}
+
+/* Radar list */
+.radar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.radar-item {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.radar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.radar-meta {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.radar-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.radar-fill {
+  height: 100%;
+  background: var(--save);
+  border-radius: 999px;
+}
+.radar-fill.gift { background: var(--accent); }
+.radar-ok {
+  font-size: 0.9rem;
+  color: var(--accent-strong);
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+/* Saved Comparisons */
+.saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.saved-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--bg);
+}
+.saved-item.is-best {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.saved-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.saved-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.saved-sub {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.saved-price {
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-strong);
+}
+.best-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  margin-inline-start: 6px;
+}
+.text-btn {
+  background: transparent;
+  border: 0;
+  padding: 4px 8px;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  min-height: 36px;
+}
+@media (max-width: 600px) {
+  .text-btn { min-height: 44px; }
+}
+.empty-hint {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+.empty-hint[hidden] { display: none; }
+
+/* Undo Bar */
+.undo-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  z-index: 20;
+  max-width: min(94vw, 28rem);
+}
+.undo-bar[hidden] { display: none; }
+.undo-bar .pill-btn {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: rgba(35, 48, 41, 0.35); }
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+dialog h2 { margin: 0; font-size: 1.15rem; }
+dialog h3 { margin: 14px 0 6px; font-size: 0.96rem; }
+dialog p { margin: 4px 0 8px; font-size: 0.92rem; line-height: 1.5; }
+.dialog-section {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.setting-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+@media (max-width: 420px) {
+  .setting-grid { grid-template-columns: 1fr; }
+}
+.setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.setting-field select {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.full-btn { width: 100%; }
+.privacy-note {
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid #c6d8cd;
+}
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 0.9rem;
+  font-size: 0.88rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+footer a, summary { color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+/* Release chooser */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center;
+  font: inherit; color: inherit; background: var(--surface-alt); text-decoration: none;
+  padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#pastVersions a:active { opacity: 0.72; }
+
+/* R098 top-layer toast */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#toast:popover-open, #toast.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle">Discount Stacker</strong>
+        <span class="meta-line" dir="ltr"><small id="version"></small> <small class="author-tag">by TaiOne</small></span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Live Result Hero -->
+      <section class="card hero" aria-labelledby="payLabel">
+        <div class="hero-top">
+          <div>
+            <div class="hero-eyebrow" id="payLabel" data-text="finalPay">Final to pay</div>
+            <output id="finalPay" class="hero-amount" dir="ltr">$0</output>
+          </div>
+          <div class="hero-badge" id="effectiveBadge" dir="ltr">0% off</div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-item">
+            <span class="stat-label" data-text="youSave">You save</span>
+            <strong id="youSave" class="stat-val accent" dir="ltr">$0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label" data-text="originalTotal">Original</span>
+            <strong id="originalTotal" class="stat-val muted-strike" dir="ltr">$0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label" data-text="taxLabel">Tax</span>
+            <strong id="taxAmount" class="stat-val" dir="ltr">$0</strong>
+          </div>
+        </div>
+
+        <div class="waterfall" aria-hidden="true">
+          <span id="barPay" class="bar-seg seg-pay"></span>
+          <span id="barSave" class="bar-seg seg-save"></span>
+          <span id="barTax" class="bar-seg seg-tax"></span>
+        </div>
+        <div class="waterfall-legend">
+          <span><i class="dot dot-pay"></i><span data-text="legendPay">Net price</span></span>
+          <span><i class="dot dot-save"></i><span data-text="legendSave">Saved</span></span>
+          <span id="legendTaxWrap"><i class="dot dot-tax"></i><span data-text="taxLabel">Tax</span></span>
+          <span id="giftIncludedNote" class="gift-pill" hidden></span>
+        </div>
+
+        <div id="bestOrderBanner" class="insight-banner" hidden>
+          <span id="bestOrderText"></span>
+          <button id="applyBestOrder" type="button" class="pill-btn primary-pill" data-text="useBetterOrder">Use better order</button>
+        </div>
+
+        <div class="hero-actions">
+          <button id="copySummary" type="button" class="secondary-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="saveScenario" type="button" class="secondary-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span data-text="saveSnapshot">Save to compare</span>
+          </button>
+          <button id="resetAll" type="button" class="ghost-btn danger-text" data-text="clear">Clear</button>
+        </div>
+
+        <details class="ledger-details" id="ledgerDetails">
+          <summary data-text="breakdownTitle">Step-by-step breakdown</summary>
+          <ol id="breakdownList" class="ledger-list"></ol>
+        </details>
+      </section>
+
+      <!-- Workspace Controls -->
+      <div class="workspace">
+        <!-- Quick Scenario Presets -->
+        <div class="preset-bar" role="group" aria-label="Sample scenarios">
+          <span class="preset-label" data-text="presetsLabel">Examples</span>
+          <button id="presetDept" type="button" class="chip-btn" data-text="presetDept">Dept store</button>
+          <button id="presetMega" type="button" class="chip-btn" data-text="presetMega">Mega sale</button>
+          <button id="presetTaxFree" type="button" class="chip-btn" data-text="presetTaxFree">Tax-free</button>
+        </div>
+
+        <!-- Cart Subtotal & Tax Mode -->
+        <section class="card">
+          <div class="field-row">
+            <div class="field grow">
+              <label for="subtotalInput" data-text="subtotalLabel">Subtotal / Sticker price</label>
+              <div class="money-input" dir="ltr">
+                <span id="currencyPrefix" class="affix">$</span>
+                <input id="subtotalInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" autocomplete="off">
+              </div>
+              <div class="quick-adds" dir="ltr">
+                <button id="quickPlus100" type="button" class="mini-chip">+100</button>
+                <button id="quickPlus500" type="button" class="mini-chip">+500</button>
+                <button id="quickPlus1000" type="button" class="mini-chip">+1000</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tax-row">
+            <div class="seg-control" role="radiogroup" aria-labelledby="taxModeLabel">
+              <span id="taxModeLabel" class="sr-only" data-text="taxModeLabel">Tax mode</span>
+              <button id="taxIncludedBtn" type="button" role="radio" aria-checked="true" data-text="taxIncluded">Tax included</button>
+              <button id="taxExcludedBtn" type="button" role="radio" aria-checked="false" data-text="taxExcluded">Pre-tax</button>
+              <button id="taxNoneBtn" type="button" role="radio" aria-checked="false" data-text="taxNone">No tax</button>
+            </div>
+            <div class="tax-rate-wrap" id="taxRateWrap" dir="ltr">
+              <label for="taxRateInput" class="sr-only" data-text="taxRateLabel">Tax rate</label>
+              <input id="taxRateInput" type="number" inputmode="decimal" min="0" max="100" step="0.1">
+              <span class="affix">%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Discount Stack -->
+        <section class="card">
+          <div class="section-head">
+            <h2 data-text="stackTitle">Discount stack</h2>
+            <div class="basis-toggle">
+              <label for="thresholdBasis" data-text="basisLabel">Thresholds use</label>
+              <select id="thresholdBasis">
+                <option value="current" data-text="basisCurrent">Current subtotal</option>
+                <option value="original" data-text="basisOriginal">Original price</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="layersList" class="layers-list"></div>
+          <p id="emptyLayers" class="empty-hint" data-text="emptyLayers" hidden>No discounts yet. Add a layer below to start stacking.</p>
+
+          <div class="add-row">
+            <button id="addPercent" type="button" class="add-pill">+ <span data-text="typePercent">% off</span></button>
+            <button id="addThreshold" type="button" class="add-pill">+ <span data-text="typeThreshold">Spend X save Y</span></button>
+            <button id="addFixed" type="button" class="add-pill">+ <span data-text="typeFixed">Fixed coupon</span></button>
+            <button id="addGift" type="button" class="add-pill">+ <span data-text="typeGift">Free gift</span></button>
+          </div>
+        </section>
+
+        <!-- Threshold & Top-up Radar -->
+        <section class="card" id="radarCard">
+          <div class="section-head">
+            <h2 data-text="radarTitle">Threshold &amp; top-up check</h2>
+          </div>
+          <div id="radarList" class="radar-list"></div>
+        </section>
+
+        <!-- Saved Scenarios Comparison -->
+        <section class="card" id="savedCard">
+          <div class="section-head">
+            <h2 data-text="savedTitle">Saved comparisons</h2>
+            <button id="clearSaved" type="button" class="text-btn" data-text="clearSaved" hidden>Clear list</button>
+          </div>
+          <div id="savedList" class="saved-list"></div>
+          <p id="emptySaved" class="empty-hint" data-text="emptySaved">Save your current stack to compare stores or coupon combinations side by side.</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="undoBar" class="undo-bar" hidden>
+      <span id="undoText"></span>
+      <button id="undoAction" type="button" class="pill-btn" data-text="undo">Undo</button>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-section">
+      <h3 data-text="settingsTitle">Display &amp; backup</h3>
+      <div class="setting-grid">
+        <label class="setting-field">
+          <span data-text="currencyLabel">Currency</span>
+          <select id="currencySelect">
+            <option value="$">$ (USD/CAD/AUD)</option>
+            <option value="NT$">NT$ (TWD)</option>
+            <option value="¥">¥ (JPY/CNY)</option>
+            <option value="€">€ (EUR)</option>
+            <option value="£">£ (GBP)</option>
+            <option value="₩">₩ (KRW)</option>
+            <option value="HK$">HK$ (HKD)</option>
+            <option value="S$">S$ (SGD)</option>
+            <option value="฿">฿ (THB)</option>
+            <option value="₫">₫ (VND)</option>
+            <option value="₹">₹ (INR)</option>
+            <option value="Rp">Rp (IDR)</option>
+          </select>
+        </label>
+        <label class="setting-field">
+          <span data-text="roundingLabel">Rounding</span>
+          <select id="roundingSelect">
+            <option value="auto" data-text="roundAuto">Auto</option>
+            <option value="0" data-text="round0">Whole unit</option>
+            <option value="2" data-text="round2">2 decimals</option>
+          </select>
+        </label>
+      </div>
+      <div class="backup-row">
+        <button id="exportJson" type="button" class="secondary-btn" data-text="exportJson">Export JSON backup</button>
+        <button id="importJsonBtn" type="button" class="secondary-btn" data-text="importJson">Import JSON backup</button>
+        <input id="importJsonFile" type="file" accept="application/json,.json" hidden>
+      </div>
+      <button id="shareLink" type="button" class="secondary-btn full-btn" data-text="shareLink">Copy shareable formula link</button>
+    </div>
+
+    <div class="dialog-section">
+      <h3 data-text="howTitle">How stacking works</h3>
+      <p data-text="howDesc"></p>
+      <p class="privacy-note" data-text="privacyNote"></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=discount-stack&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "appTitle": "Discount Stacker",
+    "finalPay": "Final to pay",
+    "youSave": "You save",
+    "originalTotal": "Original",
+    "taxLabel": "Tax",
+    "legendPay": "Net price",
+    "legendSave": "Saved",
+    "useBetterOrder": "Use better order",
+    "copySummary": "Copy summary",
+    "saveSnapshot": "Save to compare",
+    "breakdownTitle": "Step-by-step breakdown",
+    "presetsLabel": "Examples",
+    "presetDept": "Dept store",
+    "presetMega": "Mega sale",
+    "presetTaxFree": "Tax-free",
+    "subtotalLabel": "Subtotal / Sticker price",
+    "taxModeLabel": "Tax mode",
+    "taxIncluded": "Tax included",
+    "taxExcluded": "Pre-tax",
+    "taxNone": "No tax",
+    "taxRateLabel": "Tax rate",
+    "stackTitle": "Discount stack",
+    "basisLabel": "Thresholds use",
+    "basisCurrent": "Current subtotal",
+    "basisOriginal": "Original price",
+    "emptyLayers": "No discounts yet. Add a layer below to start stacking.",
+    "typePercent": "% off",
+    "typeThreshold": "Spend X save Y",
+    "typeFixed": "Fixed coupon",
+    "typeGift": "Free gift",
+    "radarTitle": "Threshold & top-up check",
+    "savedTitle": "Saved comparisons",
+    "clearSaved": "Clear list",
+    "emptySaved": "Save your current stack to compare stores or coupon combinations side by side.",
+    "undo": "Undo",
+    "settingsTitle": "Display & backup",
+    "currencyLabel": "Currency",
+    "roundingLabel": "Rounding",
+    "roundAuto": "Auto",
+    "round0": "Whole unit",
+    "round2": "2 decimals",
+    "exportJson": "Export JSON backup",
+    "importJson": "Import JSON backup",
+    "shareLink": "Copy shareable formula link",
+    "howTitle": "How stacking works",
+    "howDesc": "Discounts run top to bottom. Reorder layers with ↑ / ↓ to test whether coupons apply before or after % discounts. Free gifts do not reduce your cash total unless you include their value in effective discount.",
+    "privacyNote": "100% local & offline. Your prices, coupons, and saved comparisons never leave this device.",
+    "offFmt": "{pct}% off",
+    "noDiscount": "No discount",
+    "betterOrderFmt": "Another order saves {gain} more.",
+    "giftIncludedFmt": "incl. {val} gift value",
+    "stepStart": "Starting price",
+    "stepPreTax": "Pre-tax subtotal",
+    "stepTaxAdd": "Add tax ({rate}%)",
+    "stepTaxIncl": "Incl. tax ({rate}%)",
+    "stepFinal": "Final to pay",
+    "layerLabelPlaceholder": "Label (optional)",
+    "giftNamePlaceholder": "Gift name (optional)",
+    "minSpendLabel": "Min",
+    "spendLabel": "Spend",
+    "saveLabel": "Save",
+    "capLabel": "Cap",
+    "repeatLabel": "Repeat per tier",
+    "includeGiftLabel": "Count in effective %",
+    "giftValLabel": "Est. value",
+    "needMoreFmt": "Need {amt} more",
+    "skippedLabel": "Off",
+    "unlockedLabel": "Unlocked",
+    "cappedTag": "capped",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Add {need}",
+    "radarUnlockSaveFmt": "to save {save}",
+    "radarUnlockGiftFmt": "for free gift ({save} value)",
+    "radarNetCostFmt": "Extra net cost: {net}",
+    "radarFreeOrBetter": "Bonus exceeds top-up!",
+    "radarAllReached": "All active thresholds are reached.",
+    "radarNextTier": "Next tier",
+    "copiedSummary": "Summary copied.",
+    "copyFailed": "Copy failed. Select text manually.",
+    "linkCopied": "Formula link copied.",
+    "savedMsg": "Saved to comparison list.",
+    "snapshotDefaultFmt": "Cart #{n}",
+    "bestBadge": "Lowest",
+    "loadBtn": "Load",
+    "deleteBtn": "Remove",
+    "clearedMsg": "Cleared to empty cart.",
+    "removedLayerMsg": "Discount layer removed.",
+    "clearedSavedMsg": "Comparison list cleared.",
+    "presetLoadedMsg": "Loaded example scenario.",
+    "importedMsg": "Backup restored.",
+    "importFailedMsg": "Invalid backup JSON file.",
+    "exportedMsg": "JSON backup downloaded.",
+    "orderAppliedMsg": "Switched to lower-cost order.",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "removeLayer": "Remove layer",
+    "toggleLayer": "Enable layer",
+    "pctLabel": "Discount %",
+    "fixedValLabel": "Amount off"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "appTitle": "疊加折扣試算",
+    "finalPay": "實付金額",
+    "youSave": "總共省下",
+    "originalTotal": "原價總計",
+    "taxLabel": "稅額",
+    "legendPay": "實付",
+    "legendSave": "省下",
+    "useBetterOrder": "套用更省順序",
+    "copySummary": "複製試算摘要",
+    "saveSnapshot": "存起來比較",
+    "breakdownTitle": "逐層計算明細",
+    "presetsLabel": "範例情境",
+    "presetDept": "百貨週年慶",
+    "presetMega": "雙11疊券",
+    "presetTaxFree": "日本免稅",
+    "subtotalLabel": "商品小計／標價",
+    "taxModeLabel": "含未稅切換",
+    "taxIncluded": "含稅價",
+    "taxExcluded": "未稅加稅",
+    "taxNone": "免稅",
+    "taxRateLabel": "稅率",
+    "stackTitle": "折扣疊加順序",
+    "basisLabel": "門檻計算基準",
+    "basisCurrent": "折後當前金額",
+    "basisOriginal": "原始標價",
+    "emptyLayers": "尚未加入折扣，請點下方按鈕開始疊加。",
+    "typePercent": "% 折扣",
+    "typeThreshold": "滿額折",
+    "typeFixed": "折價券",
+    "typeGift": "滿額贈",
+    "radarTitle": "湊單門檻提醒",
+    "savedTitle": "方案比較清單",
+    "clearSaved": "清空清單",
+    "emptySaved": "按下「存起來比較」，即可並排比對不同賣場或用券組合。",
+    "undo": "復原",
+    "settingsTitle": "顯示與資料備份",
+    "currencyLabel": "幣別符號",
+    "roundingLabel": "小數位",
+    "roundAuto": "自動",
+    "round0": "整數四捨五入",
+    "round2": "兩位小數",
+    "exportJson": "匯出 JSON 備份",
+    "importJson": "匯入 JSON 備份",
+    "shareLink": "複製公式分享連結",
+    "howTitle": "疊加順序說明",
+    "howDesc": "折扣由上而下依序套用。點 ↑ / ↓ 調整順序，立刻比較「先折券再打折」與「先打折再折券」差多少。滿額贈預設不扣現金實付價，勾選後才計入等效折數。",
+    "privacyNote": "100% 本機離線計算。金額、券額與比較紀錄絕不上傳至任何伺服器。",
+    "offFmt": "{zhe} 折（−{pct}%）",
+    "noDiscount": "原價無折",
+    "betterOrderFmt": "換個順序可再省 {gain}！",
+    "giftIncludedFmt": "含贈品 {val}",
+    "stepStart": "起始金額",
+    "stepPreTax": "未稅小計",
+    "stepTaxAdd": "加計稅額（{rate}%）",
+    "stepTaxIncl": "內含稅額（{rate}%）",
+    "stepFinal": "實付總計",
+    "layerLabelPlaceholder": "備註名稱（選填）",
+    "giftNamePlaceholder": "贈品名稱（選填）",
+    "minSpendLabel": "低消",
+    "spendLabel": "滿",
+    "saveLabel": "折",
+    "capLabel": "上限",
+    "repeatLabel": "累折",
+    "includeGiftLabel": "計入等效折數",
+    "giftValLabel": "估算價值",
+    "needMoreFmt": "還差 {amt}",
+    "skippedLabel": "未啟用",
+    "unlockedLabel": "已解鎖",
+    "cappedTag": "已達上限",
+    "timesFmt": "×{n} 次",
+    "radarAddFmt": "再湊 {need}",
+    "radarUnlockSaveFmt": "再折 {save}",
+    "radarUnlockGiftFmt": "可領贈品（約 {save}）",
+    "radarNetCostFmt": "實質多付 {net}",
+    "radarFreeOrBetter": "折扣大於湊單額！",
+    "radarAllReached": "所有啟用的門檻都已達標。",
+    "radarNextTier": "下一級距",
+    "copiedSummary": "已複製試算摘要。",
+    "copyFailed": "無法自動複製，請手動選取文字。",
+    "linkCopied": "已複製公式分享連結。",
+    "savedMsg": "已加入比較清單。",
+    "snapshotDefaultFmt": "方案 #{n}",
+    "bestBadge": "最省",
+    "loadBtn": "載入",
+    "deleteBtn": "移除",
+    "clearedMsg": "已清空為空白試算。",
+    "removedLayerMsg": "已移除該層折扣。",
+    "clearedSavedMsg": "已清空比較清單。",
+    "presetLoadedMsg": "已切換範例情境。",
+    "importedMsg": "已還原 JSON 備份。",
+    "importFailedMsg": "備份檔格式不正確。",
+    "exportedMsg": "已下載 JSON 備份。",
+    "orderAppliedMsg": "已套用更省的折扣順序。",
+    "moveUp": "上移一層",
+    "moveDown": "下移一層",
+    "removeLayer": "刪除此層",
+    "toggleLayer": "啟用或停用此層",
+    "pctLabel": "折抵 %",
+    "fixedValLabel": "現折金額"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "appTitle": "叠加折扣计算",
+    "finalPay": "实付金额",
+    "youSave": "共省下",
+    "originalTotal": "原价总计",
+    "taxLabel": "税额",
+    "legendPay": "实付",
+    "legendSave": "省下",
+    "useBetterOrder": "套用更省顺序",
+    "copySummary": "复制计算摘要",
+    "saveSnapshot": "存起来对比",
+    "breakdownTitle": "逐层计算明细",
+    "presetsLabel": "示例场景",
+    "presetDept": "百货周年庆",
+    "presetMega": "大促叠券",
+    "presetTaxFree": "免税店",
+    "subtotalLabel": "商品小计／标价",
+    "taxModeLabel": "含税切换",
+    "taxIncluded": "含税价",
+    "taxExcluded": "未税加税",
+    "taxNone": "免税",
+    "taxRateLabel": "税率",
+    "stackTitle": "折扣叠加顺序",
+    "basisLabel": "门槛计算基准",
+    "basisCurrent": "折后当前金额",
+    "basisOriginal": "原始标价",
+    "emptyLayers": "暂未添加折扣，请点击下方按钮开始叠加。",
+    "typePercent": "% 折扣",
+    "typeThreshold": "满减券",
+    "typeFixed": "定额券",
+    "typeGift": "满额赠",
+    "radarTitle": "凑单门槛提醒",
+    "savedTitle": "方案对比清单",
+    "clearSaved": "清空清单",
+    "emptySaved": "点击“存起来对比”，并排比较不同店铺或用券组合。",
+    "undo": "撤销",
+    "settingsTitle": "显示与数据备份",
+    "currencyLabel": "币种符号",
+    "roundingLabel": "小数位",
+    "roundAuto": "自动",
+    "round0": "整数取整",
+    "round2": "两位小数",
+    "exportJson": "导出 JSON 备份",
+    "importJson": "导入 JSON 备份",
+    "shareLink": "复制公式分享链接",
+    "howTitle": "叠加顺序说明",
+    "howDesc": "折扣从上到下依次计算。点击 ↑ / ↓ 调整顺序，即可对比先减券还是先打折更划算。满赠默认不扣除现金实付，勾选后计入等效折扣。",
+    "privacyNote": "100% 本地离线计算。金额、券额与对比记录不会上传到任何服务器。",
+    "offFmt": "{zhe} 折（−{pct}%）",
+    "noDiscount": "原价无折",
+    "betterOrderFmt": "调整顺序可再省 {gain}！",
+    "giftIncludedFmt": "含赠品 {val}",
+    "stepStart": "起始金额",
+    "stepPreTax": "未税小计",
+    "stepTaxAdd": "加计税额（{rate}%）",
+    "stepTaxIncl": "内含税额（{rate}%）",
+    "stepFinal": "实付总计",
+    "layerLabelPlaceholder": "备注名称（选填）",
+    "giftNamePlaceholder": "赠品名称（选填）",
+    "minSpendLabel": "门槛",
+    "spendLabel": "满",
+    "saveLabel": "减",
+    "capLabel": "上限",
+    "repeatLabel": "可叠加",
+    "includeGiftLabel": "计入等效折",
+    "giftValLabel": "估算价值",
+    "needMoreFmt": "还差 {amt}",
+    "skippedLabel": "未启用",
+    "unlockedLabel": "已解锁",
+    "cappedTag": "已封顶",
+    "timesFmt": "×{n} 次",
+    "radarAddFmt": "再凑 {need}",
+    "radarUnlockSaveFmt": "再减 {save}",
+    "radarUnlockGiftFmt": "得赠品（约 {save}）",
+    "radarNetCostFmt": "净增支出 {net}",
+    "radarFreeOrBetter": "优惠大于凑单额！",
+    "radarAllReached": "所有已启用的门槛均已达标。",
+    "radarNextTier": "下一档",
+    "copiedSummary": "已复制计算摘要。",
+    "copyFailed": "无法自动复制，请手动选择文本。",
+    "linkCopied": "已复制公式分享链接。",
+    "savedMsg": "已加入对比清单。",
+    "snapshotDefaultFmt": "方案 #{n}",
+    "bestBadge": "最省",
+    "loadBtn": "载入",
+    "deleteBtn": "移除",
+    "clearedMsg": "已清空为空白计算。",
+    "removedLayerMsg": "已移除该层折扣。",
+    "clearedSavedMsg": "已清空对比清单。",
+    "presetLoadedMsg": "已切换示例场景。",
+    "importedMsg": "已还原 JSON 备份。",
+    "importFailedMsg": "备份文件格式不正确。",
+    "exportedMsg": "已下载 JSON 备份。",
+    "orderAppliedMsg": "已套用更省的折扣顺序。",
+    "moveUp": "上移一层",
+    "moveDown": "下移一层",
+    "removeLayer": "删除此层",
+    "toggleLayer": "启用或停用此层",
+    "pctLabel": "扣减 %",
+    "fixedValLabel": "立减金额"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "appTitle": "割引重ね計算",
+    "finalPay": "支払額",
+    "youSave": "割引額",
+    "originalTotal": "元の価格",
+    "taxLabel": "消費税",
+    "legendPay": "支払額",
+    "legendSave": "お得額",
+    "useBetterOrder": "お得な順にする",
+    "copySummary": "要約をコピー",
+    "saveSnapshot": "比較に保存",
+    "breakdownTitle": "計算の内訳",
+    "presetsLabel": "サンプル",
+    "presetDept": "百貨店",
+    "presetMega": "大型セール",
+    "presetTaxFree": "免税",
+    "subtotalLabel": "小計・表示価格",
+    "taxModeLabel": "税区分",
+    "taxIncluded": "税込",
+    "taxExcluded": "税抜",
+    "taxNone": "非課税",
+    "taxRateLabel": "税率",
+    "stackTitle": "割引の適用順",
+    "basisLabel": "条件の基準",
+    "basisCurrent": "割引後小計",
+    "basisOriginal": "元の価格",
+    "emptyLayers": "割引がありません。下から追加してください。",
+    "typePercent": "% 割引",
+    "typeThreshold": "額以上割引",
+    "typeFixed": "定額クーポン",
+    "typeGift": "特典・ノベルティ",
+    "radarTitle": "あと少しで達成",
+    "savedTitle": "比較リスト",
+    "clearSaved": "一覧を消去",
+    "emptySaved": "現在の組み合わせを保存して並べて比較できます。",
+    "undo": "元に戻す",
+    "settingsTitle": "表示とバックアップ",
+    "currencyLabel": "通貨記号",
+    "roundingLabel": "丸め方",
+    "roundAuto": "自動",
+    "round0": "整数",
+    "round2": "小数2桁",
+    "exportJson": "JSON を書き出し",
+    "importJson": "JSON を読み込み",
+    "shareLink": "計算リンクをコピー",
+    "howTitle": "計算ルール",
+    "howDesc": "割引は上から順に適用されます。↑ / ↓ で順番を変えてクーポンと％割引の違いを確認できます。特典はチェックしない限り支払額には影響しません。",
+    "privacyNote": "100% 端末内で完結し、データは一切送信されません。",
+    "offFmt": "{pct}% OFF",
+    "noDiscount": "割引なし",
+    "betterOrderFmt": "別の順番ならさらに {gain} お得",
+    "giftIncludedFmt": "特典 {val} 含む",
+    "stepStart": "開始金額",
+    "stepPreTax": "税抜小計",
+    "stepTaxAdd": "加算税額 ({rate}%)",
+    "stepTaxIncl": "内税 ({rate}%)",
+    "stepFinal": "最終支払額",
+    "layerLabelPlaceholder": "メモ（任意）",
+    "giftNamePlaceholder": "特典名（任意）",
+    "minSpendLabel": "条件",
+    "spendLabel": "以上",
+    "saveLabel": "引き",
+    "capLabel": "上限",
+    "repeatLabel": "毎額くり返し",
+    "includeGiftLabel": "実質割引に含める",
+    "giftValLabel": "相当額",
+    "needMoreFmt": "あと {amt}",
+    "skippedLabel": "停止中",
+    "unlockedLabel": "達成",
+    "cappedTag": "上限",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "あと {need}",
+    "radarUnlockSaveFmt": "で {save} 引き",
+    "radarUnlockGiftFmt": "で特典（{save} 相当）",
+    "radarNetCostFmt": "実質追加 {net}",
+    "radarFreeOrBetter": "割引額が追加額以上！",
+    "radarAllReached": "すべての条件を達成しています。",
+    "radarNextTier": "次の段階",
+    "copiedSummary": "要約をコピーしました。",
+    "copyFailed": "コピーできませんでした。",
+    "linkCopied": "リンクをコピーしました。",
+    "savedMsg": "比較リストに保存しました。",
+    "snapshotDefaultFmt": "案 #{n}",
+    "bestBadge": "最安",
+    "loadBtn": "読込",
+    "deleteBtn": "削除",
+    "clearedMsg": "入力をクリアしました。",
+    "removedLayerMsg": "割引を削除しました。",
+    "clearedSavedMsg": "比較リストを消去しました。",
+    "presetLoadedMsg": "サンプルを読み込みました。",
+    "importedMsg": "バックアップを復元しました。",
+    "importFailedMsg": "不正な JSON ファイルです。",
+    "exportedMsg": "JSON を保存しました。",
+    "orderAppliedMsg": "より安い順番に変更しました。",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "removeLayer": "削除",
+    "toggleLayer": "有効切替",
+    "pctLabel": "割引 %",
+    "fixedValLabel": "割引額"
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "appTitle": "중복 할인 계산기",
+    "finalPay": "최종 결제액",
+    "youSave": "절약 금액",
+    "originalTotal": "원가 합계",
+    "taxLabel": "세금",
+    "legendPay": "실결제",
+    "legendSave": "할인",
+    "useBetterOrder": "더 싼 순서 적용",
+    "copySummary": "요약 복사",
+    "saveSnapshot": "비교 저장",
+    "breakdownTitle": "단계별 계산 내역",
+    "presetsLabel": "예시",
+    "presetDept": "백화점",
+    "presetMega": "대형 세일",
+    "presetTaxFree": "면세점",
+    "subtotalLabel": "상품 금액 / 표시가",
+    "taxModeLabel": "세금 모드",
+    "taxIncluded": "세금 포함",
+    "taxExcluded": "세금 별도",
+    "taxNone": "면세",
+    "taxRateLabel": "세율",
+    "stackTitle": "할인 적용 순서",
+    "basisLabel": "조건 기준",
+    "basisCurrent": "할인 후 금액",
+    "basisOriginal": "원래 금액",
+    "emptyLayers": "할인이 없습니다. 아래에서 추가해 보세요.",
+    "typePercent": "% 할인",
+    "typeThreshold": "금액대 할인",
+    "typeFixed": "정액 쿠폰",
+    "typeGift": "사은품",
+    "radarTitle": "추가 구매 조건 확인",
+    "savedTitle": "저장된 비교 목록",
+    "clearSaved": "목록 비우기",
+    "emptySaved": "현재 조합을 저장해 다른 조건과 나란히 비교할 수 있습니다.",
+    "undo": "실행 취소",
+    "settingsTitle": "표시 및 백업",
+    "currencyLabel": "통화",
+    "roundingLabel": "반올림",
+    "roundAuto": "자동",
+    "round0": "정수",
+    "round2": "소수 2자리",
+    "exportJson": "JSON 백업 내보내기",
+    "importJson": "JSON 백업 가져오기",
+    "shareLink": "계산 링크 복사",
+    "howTitle": "적용 방법",
+    "howDesc": "할인은 위에서 아래 순서대로 계산됩니다. ↑ / ↓로 순서를 바꿔 차이를 확인하세요. 사은품은 체크하지 않는 한 결제 금액에서 빠지지 않습니다.",
+    "privacyNote": "100% 기기 내 오프라인으로 계산되며 외부로 전송되지 않습니다.",
+    "offFmt": "{pct}% 할인",
+    "noDiscount": "할인 없음",
+    "betterOrderFmt": "순서를 바꾸면 {gain} 더 절약됩니다.",
+    "giftIncludedFmt": "사은품 {val} 포함",
+    "stepStart": "시작 금액",
+    "stepPreTax": "세전 소계",
+    "stepTaxAdd": "세금 추가 ({rate}%)",
+    "stepTaxIncl": "포함 세금 ({rate}%)",
+    "stepFinal": "최종 결제액",
+    "layerLabelPlaceholder": "이름 (선택)",
+    "giftNamePlaceholder": "사은품 이름 (선택)",
+    "minSpendLabel": "최소",
+    "spendLabel": "구매",
+    "saveLabel": "할인",
+    "capLabel": "한도",
+    "repeatLabel": "중복 적용",
+    "includeGiftLabel": "체감 할인율 포함",
+    "giftValLabel": "추정 가치",
+    "needMoreFmt": "{amt} 부족",
+    "skippedLabel": "꺼짐",
+    "unlockedLabel": "달성",
+    "cappedTag": "한도",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "{need} 더 담으면",
+    "radarUnlockSaveFmt": "{save} 할인",
+    "radarUnlockGiftFmt": "사은품 증정 ({save})",
+    "radarNetCostFmt": "실질 추가 {net}",
+    "radarFreeOrBetter": "할인이 추가액 이상!",
+    "radarAllReached": "모든 조건을 충족했습니다.",
+    "radarNextTier": "다음 구간",
+    "copiedSummary": "요약을 복사했습니다.",
+    "copyFailed": "복사에 실패했습니다.",
+    "linkCopied": "공유 링크를 복사했습니다.",
+    "savedMsg": "비교 목록에 저장했습니다.",
+    "snapshotDefaultFmt": "조합 #{n}",
+    "bestBadge": "최저가",
+    "loadBtn": "불러오기",
+    "deleteBtn": "삭제",
+    "clearedMsg": "초기화했습니다.",
+    "removedLayerMsg": "할인 항목을 삭제했습니다.",
+    "clearedSavedMsg": "비교 목록을 비웠습니다.",
+    "presetLoadedMsg": "예시를 불러왔습니다.",
+    "importedMsg": "백업을 복원했습니다.",
+    "importFailedMsg": "유효하지 않은 백업 파일입니다.",
+    "exportedMsg": "JSON 백업을 저장했습니다.",
+    "orderAppliedMsg": "더 저렴한 순서로 바꿨습니다.",
+    "moveUp": "위로 이동",
+    "moveDown": "아래로 이동",
+    "removeLayer": "삭제",
+    "toggleLayer": "켜기/끄기",
+    "pctLabel": "할인 %",
+    "fixedValLabel": "할인 금액"
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "appTitle": "Descuentos acumulables",
+    "finalPay": "Total a pagar",
+    "youSave": "Ahorras",
+    "originalTotal": "Original",
+    "taxLabel": "Impuesto",
+    "legendPay": "Neto",
+    "legendSave": "Ahorro",
+    "useBetterOrder": "Usar mejor orden",
+    "copySummary": "Copiar resumen",
+    "saveSnapshot": "Guardar comparación",
+    "breakdownTitle": "Desglose paso a paso",
+    "presetsLabel": "Ejemplos",
+    "presetDept": "Tienda",
+    "presetMega": "Gran oferta",
+    "presetTaxFree": "Sin impuesto",
+    "subtotalLabel": "Subtotal / Precio etiqueta",
+    "taxModeLabel": "Modo de impuesto",
+    "taxIncluded": "Con impuesto",
+    "taxExcluded": "Sin impuesto",
+    "taxNone": "Exento",
+    "taxRateLabel": "Tasa",
+    "stackTitle": "Orden de descuentos",
+    "basisLabel": "Umbrales sobre",
+    "basisCurrent": "Subtotal actual",
+    "basisOriginal": "Precio original",
+    "emptyLayers": "Aún no hay descuentos. Añade una capa abajo.",
+    "typePercent": "% desc.",
+    "typeThreshold": "Gasta X ahorra Y",
+    "typeFixed": "Cupón fijo",
+    "typeGift": "Regalo",
+    "radarTitle": "Umbrales y extras",
+    "savedTitle": "Comparaciones guardadas",
+    "clearSaved": "Vaciar lista",
+    "emptySaved": "Guarda combinaciones para comparar precios lado a lado.",
+    "undo": "Deshacer",
+    "settingsTitle": "Pantalla y respaldo",
+    "currencyLabel": "Moneda",
+    "roundingLabel": "Redondeo",
+    "roundAuto": "Auto",
+    "round0": "Entero",
+    "round2": "2 decimales",
+    "exportJson": "Exportar JSON",
+    "importJson": "Importar JSON",
+    "shareLink": "Copiar enlace de fórmula",
+    "howTitle": "Cómo se acumulan",
+    "howDesc": "Los descuentos se aplican de arriba abajo. Usa ↑ / ↓ para cambiar el orden. Los regalos no bajan el efectivo salvo que los incluyas en el % efectivo.",
+    "privacyNote": "100% local y sin conexión. Tus datos nunca salen del dispositivo.",
+    "offFmt": "-{pct}%",
+    "noDiscount": "Sin descuento",
+    "betterOrderFmt": "Otro orden ahorra {gain} más.",
+    "giftIncludedFmt": "incl. regalo {val}",
+    "stepStart": "Inicio",
+    "stepPreTax": "Subtotal sin imp.",
+    "stepTaxAdd": "Impuesto ({rate}%)",
+    "stepTaxIncl": "Imp. incl. ({rate}%)",
+    "stepFinal": "Total final",
+    "layerLabelPlaceholder": "Etiqueta (opcional)",
+    "giftNamePlaceholder": "Regalo (opcional)",
+    "minSpendLabel": "Mín",
+    "spendLabel": "Gasta",
+    "saveLabel": "Ahorra",
+    "capLabel": "Tope",
+    "repeatLabel": "Repetir",
+    "includeGiftLabel": "Incluir en % ef.",
+    "giftValLabel": "Valor est.",
+    "needMoreFmt": "Faltan {amt}",
+    "skippedLabel": "Inactivo",
+    "unlockedLabel": "Obtenido",
+    "cappedTag": "tope",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Suma {need}",
+    "radarUnlockSaveFmt": "para ahorrar {save}",
+    "radarUnlockGiftFmt": "para regalo ({save})",
+    "radarNetCostFmt": "Costo extra neto: {net}",
+    "radarFreeOrBetter": "¡El ahorro supera el extra!",
+    "radarAllReached": "Todos los umbrales alcanzados.",
+    "radarNextTier": "Siguiente nivel",
+    "copiedSummary": "Resumen copiado.",
+    "copyFailed": "Error al copiar.",
+    "linkCopied": "Enlace copiado.",
+    "savedMsg": "Guardado para comparar.",
+    "snapshotDefaultFmt": "Carro #{n}",
+    "bestBadge": "Menor",
+    "loadBtn": "Cargar",
+    "deleteBtn": "Quitar",
+    "clearedMsg": "Borrado.",
+    "removedLayerMsg": "Capa quitada.",
+    "clearedSavedMsg": "Lista vaciada.",
+    "presetLoadedMsg": "Ejemplo cargado.",
+    "importedMsg": "Respaldo restaurado.",
+    "importFailedMsg": "JSON no válido.",
+    "exportedMsg": "JSON descargado.",
+    "orderAppliedMsg": "Mejor orden aplicado.",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "removeLayer": "Eliminar",
+    "toggleLayer": "Activar",
+    "pctLabel": "% desc.",
+    "fixedValLabel": "Descuento"
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "appTitle": "Descontos acumulados",
+    "finalPay": "Total a pagar",
+    "youSave": "Economia",
+    "originalTotal": "Original",
+    "taxLabel": "Imposto",
+    "legendPay": "Líquido",
+    "legendSave": "Economia",
+    "useBetterOrder": "Usar melhor ordem",
+    "copySummary": "Copiar resumo",
+    "saveSnapshot": "Salvar comparação",
+    "breakdownTitle": "Cálculo passo a passo",
+    "presetsLabel": "Exemplos",
+    "presetDept": "Loja",
+    "presetMega": "Promoção",
+    "presetTaxFree": "Isento",
+    "subtotalLabel": "Subtotal / Preço etiqueta",
+    "taxModeLabel": "Imposto",
+    "taxIncluded": "Com imposto",
+    "taxExcluded": "Sem imposto",
+    "taxNone": "Isento",
+    "taxRateLabel": "Taxa",
+    "stackTitle": "Ordem dos descontos",
+    "basisLabel": "Base do mínimo",
+    "basisCurrent": "Subtotal atual",
+    "basisOriginal": "Preço original",
+    "emptyLayers": "Sem descontos. Adicione uma camada abaixo.",
+    "typePercent": "% off",
+    "typeThreshold": "Gaste X poupe Y",
+    "typeFixed": "Cupom fixo",
+    "typeGift": "Brinde",
+    "radarTitle": "Metas e mínimo",
+    "savedTitle": "Comparações salvas",
+    "clearSaved": "Limpar lista",
+    "emptySaved": "Salve combinações para comparar preços lado a lado.",
+    "undo": "Desfazer",
+    "settingsTitle": "Exibição e backup",
+    "currencyLabel": "Moeda",
+    "roundingLabel": "Arredond.",
+    "roundAuto": "Auto",
+    "round0": "Inteiro",
+    "round2": "2 decimais",
+    "exportJson": "Exportar JSON",
+    "importJson": "Importar JSON",
+    "shareLink": "Copiar link da fórmula",
+    "howTitle": "Como funciona",
+    "howDesc": "Os descontos seguem de cima para baixo. Use ↑ / ↓ para mudar a ordem. Brindes não reduzem o valor pago salvo se marcados.",
+    "privacyNote": "100% local e offline. Nada sai do seu dispositivo.",
+    "offFmt": "-{pct}%",
+    "noDiscount": "Sem desconto",
+    "betterOrderFmt": "Outra ordem poupa {gain} a mais.",
+    "giftIncludedFmt": "incl. brinde {val}",
+    "stepStart": "Início",
+    "stepPreTax": "Subtotal s/ imp.",
+    "stepTaxAdd": "Imposto ({rate}%)",
+    "stepTaxIncl": "Imp. incl. ({rate}%)",
+    "stepFinal": "Total final",
+    "layerLabelPlaceholder": "Rótulo (opcional)",
+    "giftNamePlaceholder": "Brinde (opcional)",
+    "minSpendLabel": "Mín",
+    "spendLabel": "Gaste",
+    "saveLabel": "Poupe",
+    "capLabel": "Limite",
+    "repeatLabel": "Repetir",
+    "includeGiftLabel": "Somar no % ef.",
+    "giftValLabel": "Valor est.",
+    "needMoreFmt": "Faltam {amt}",
+    "skippedLabel": "Desativado",
+    "unlockedLabel": "Liberado",
+    "cappedTag": "limite",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Adicione {need}",
+    "radarUnlockSaveFmt": "para poupar {save}",
+    "radarUnlockGiftFmt": "para brinde ({save})",
+    "radarNetCostFmt": "Custo extra líquido: {net}",
+    "radarFreeOrBetter": "Desconto supera o extra!",
+    "radarAllReached": "Todas as metas atingidas.",
+    "radarNextTier": "Próxima faixa",
+    "copiedSummary": "Resumo copiado.",
+    "copyFailed": "Falha ao copiar.",
+    "linkCopied": "Link copiado.",
+    "savedMsg": "Salvo para comparar.",
+    "snapshotDefaultFmt": "Carrinho #{n}",
+    "bestBadge": "Menor",
+    "loadBtn": "Carregar",
+    "deleteBtn": "Remover",
+    "clearedMsg": "Limpo.",
+    "removedLayerMsg": "Camada removida.",
+    "clearedSavedMsg": "Lista limpa.",
+    "presetLoadedMsg": "Exemplo carregado.",
+    "importedMsg": "Backup restaurado.",
+    "importFailedMsg": "JSON inválido.",
+    "exportedMsg": "JSON baixado.",
+    "orderAppliedMsg": "Melhor ordem aplicada.",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "removeLayer": "Remover",
+    "toggleLayer": "Ativar",
+    "pctLabel": "% off",
+    "fixedValLabel": "Valor"
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "appTitle": "Remises cumulables",
+    "finalPay": "Total à payer",
+    "youSave": "Économie",
+    "originalTotal": "Original",
+    "taxLabel": "Taxe",
+    "legendPay": "Net",
+    "legendSave": "Économisé",
+    "useBetterOrder": "Meilleur ordre",
+    "copySummary": "Copier le résumé",
+    "saveSnapshot": "Comparer",
+    "breakdownTitle": "Détail étape par étape",
+    "presetsLabel": "Exemples",
+    "presetDept": "Magasin",
+    "presetMega": "Soldes",
+    "presetTaxFree": "Détaxe",
+    "subtotalLabel": "Sous-total / Prix affiché",
+    "taxModeLabel": "Taxe",
+    "taxIncluded": "TTC",
+    "taxExcluded": "HT + taxe",
+    "taxNone": "Hors taxe",
+    "taxRateLabel": "Taux",
+    "stackTitle": "Ordre des remises",
+    "basisLabel": "Seuil basé sur",
+    "basisCurrent": "Sous-total actuel",
+    "basisOriginal": "Prix initial",
+    "emptyLayers": "Aucune remise. Ajoutez un palier ci-dessous.",
+    "typePercent": "% remise",
+    "typeThreshold": "Palier X / −Y",
+    "typeFixed": "Bon fixe",
+    "typeGift": "Cadeau",
+    "radarTitle": "Seuils restants",
+    "savedTitle": "Comparaisons enregistrées",
+    "clearSaved": "Vider",
+    "emptySaved": "Enregistrez vos paniers pour comparer les offres.",
+    "undo": "Annuler",
+    "settingsTitle": "Affichage et sauvegarde",
+    "currencyLabel": "Devise",
+    "roundingLabel": "Arrondi",
+    "roundAuto": "Auto",
+    "round0": "Entier",
+    "round2": "2 décimales",
+    "exportJson": "Exporter JSON",
+    "importJson": "Importer JSON",
+    "shareLink": "Copier le lien",
+    "howTitle": "Fonctionnement",
+    "howDesc": "Les remises s’appliquent de haut en bas. Utilisez ↑ / ↓ pour tester un autre ordre. Les cadeaux ne baissent pas le total à payer.",
+    "privacyNote": "100 % local et hors ligne. Aucune donnée envoyée.",
+    "offFmt": "-{pct}%",
+    "noDiscount": "Sans remise",
+    "betterOrderFmt": "Un autre ordre économise {gain}.",
+    "giftIncludedFmt": "cadeau {val} inclus",
+    "stepStart": "Départ",
+    "stepPreTax": "Sous-total HT",
+    "stepTaxAdd": "Taxe ({rate}%)",
+    "stepTaxIncl": "Taxe incl. ({rate}%)",
+    "stepFinal": "Total final",
+    "layerLabelPlaceholder": "Libellé (optionnel)",
+    "giftNamePlaceholder": "Cadeau (optionnel)",
+    "minSpendLabel": "Min",
+    "spendLabel": "Dès",
+    "saveLabel": "Remise",
+    "capLabel": "Plafond",
+    "repeatLabel": "Cumulable",
+    "includeGiftLabel": "Inclure dans le %",
+    "giftValLabel": "Valeur est.",
+    "needMoreFmt": "Manque {amt}",
+    "skippedLabel": "Inactif",
+    "unlockedLabel": "Obtenu",
+    "cappedTag": "plafond",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Ajoutez {need}",
+    "radarUnlockSaveFmt": "pour −{save}",
+    "radarUnlockGiftFmt": "pour cadeau ({save})",
+    "radarNetCostFmt": "Surcoût net : {net}",
+    "radarFreeOrBetter": "Bonus supérieur au complément !",
+    "radarAllReached": "Tous les seuils sont atteints.",
+    "radarNextTier": "Palier suivant",
+    "copiedSummary": "Résumé copié.",
+    "copyFailed": "Copie impossible.",
+    "linkCopied": "Lien copié.",
+    "savedMsg": "Enregistré.",
+    "snapshotDefaultFmt": "Panier #{n}",
+    "bestBadge": "Meilleur",
+    "loadBtn": "Charger",
+    "deleteBtn": "Retirer",
+    "clearedMsg": "Réinitialisé.",
+    "removedLayerMsg": "Remise retirée.",
+    "clearedSavedMsg": "Liste vidée.",
+    "presetLoadedMsg": "Exemple chargé.",
+    "importedMsg": "Sauvegarde restaurée.",
+    "importFailedMsg": "JSON invalide.",
+    "exportedMsg": "JSON téléchargé.",
+    "orderAppliedMsg": "Meilleur ordre appliqué.",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "removeLayer": "Supprimer",
+    "toggleLayer": "Activer",
+    "pctLabel": "% remise",
+    "fixedValLabel": "Montant"
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "appTitle": "Rabatt-Stapelrechner",
+    "finalPay": "Endbetrag",
+    "youSave": "Ersparnis",
+    "originalTotal": "Original",
+    "taxLabel": "Steuer",
+    "legendPay": "Netto",
+    "legendSave": "Gespart",
+    "useBetterOrder": "Bessere Reihenfolge",
+    "copySummary": "Zusammenfassung kopieren",
+    "saveSnapshot": "Zum Vergleich speichern",
+    "breakdownTitle": "Rechenschritte",
+    "presetsLabel": "Beispiele",
+    "presetDept": "Kaufhaus",
+    "presetMega": "Aktion",
+    "presetTaxFree": "Steuerfrei",
+    "subtotalLabel": "Zwischensumme / Preis",
+    "taxModeLabel": "Steuermodus",
+    "taxIncluded": "Inkl. MwSt.",
+    "taxExcluded": "Netto + MwSt.",
+    "taxNone": "Ohne MwSt.",
+    "taxRateLabel": "Satz",
+    "stackTitle": "Rabatt-Reihenfolge",
+    "basisLabel": "Schwellenwert",
+    "basisCurrent": "Aktuelle Summe",
+    "basisOriginal": "Originalpreis",
+    "emptyLayers": "Noch keine Rabatte. Unten eine Stufe hinzufügen.",
+    "typePercent": "% Rabatt",
+    "typeThreshold": "Ab X spare Y",
+    "typeFixed": "Gutschein",
+    "typeGift": "Gratisbeigabe",
+    "radarTitle": "Schwellen-Check",
+    "savedTitle": "Gespeicherte Vergleiche",
+    "clearSaved": "Liste leeren",
+    "emptySaved": "Speichere Kombinationen zum direkten Vergleich.",
+    "undo": "Rückgängig",
+    "settingsTitle": "Anzeige & Sicherung",
+    "currencyLabel": "Währung",
+    "roundingLabel": "Rundung",
+    "roundAuto": "Auto",
+    "round0": "Ganzzahl",
+    "round2": "2 Stellen",
+    "exportJson": "JSON exportieren",
+    "importJson": "JSON importieren",
+    "shareLink": "Formellink kopieren",
+    "howTitle": "So funktioniert es",
+    "howDesc": "Rabatte laufen von oben nach unten. Mit ↑ / ↓ die Reihenfolge ändern. Gratisbeigaben senken den Zahlbetrag nicht.",
+    "privacyNote": "100 % lokal und offline. Keine Daten verlassen dein Gerät.",
+    "offFmt": "-{pct}%",
+    "noDiscount": "Kein Rabatt",
+    "betterOrderFmt": "Andere Reihenfolge spart {gain} mehr.",
+    "giftIncludedFmt": "inkl. Beigabe {val}",
+    "stepStart": "Startpreis",
+    "stepPreTax": "Netto-Summe",
+    "stepTaxAdd": "Steuer ({rate}%)",
+    "stepTaxIncl": "Inkl. Steuer ({rate}%)",
+    "stepFinal": "Endbetrag",
+    "layerLabelPlaceholder": "Bezeichnung (opt.)",
+    "giftNamePlaceholder": "Beigabe (opt.)",
+    "minSpendLabel": "Ab",
+    "spendLabel": "Ab",
+    "saveLabel": "Rabatt",
+    "capLabel": "Limit",
+    "repeatLabel": "Wiederholen",
+    "includeGiftLabel": "Im Effektiv-% zählen",
+    "giftValLabel": "Schätzwert",
+    "needMoreFmt": "Noch {amt}",
+    "skippedLabel": "Aus",
+    "unlockedLabel": "Erreicht",
+    "cappedTag": "Limit",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Noch {need}",
+    "radarUnlockSaveFmt": "für {save} Rabatt",
+    "radarUnlockGiftFmt": "für Beigabe ({save})",
+    "radarNetCostFmt": "Effektive Mehrkosten: {net}",
+    "radarFreeOrBetter": "Rabatt übersteigt Aufpreis!",
+    "radarAllReached": "Alle Schwellenwerte erreicht.",
+    "radarNextTier": "Nächste Stufe",
+    "copiedSummary": "Zusammenfassung kopiert.",
+    "copyFailed": "Kopieren fehlgeschlagen.",
+    "linkCopied": "Link kopiert.",
+    "savedMsg": "Gespeichert.",
+    "snapshotDefaultFmt": "Warenkorb #{n}",
+    "bestBadge": "Günstigster",
+    "loadBtn": "Laden",
+    "deleteBtn": "Entfernen",
+    "clearedMsg": "Geleert.",
+    "removedLayerMsg": "Stufe entfernt.",
+    "clearedSavedMsg": "Liste geleert.",
+    "presetLoadedMsg": "Beispiel geladen.",
+    "importedMsg": "Sicherung geladen.",
+    "importFailedMsg": "Ungültige JSON-Datei.",
+    "exportedMsg": "JSON gespeichert.",
+    "orderAppliedMsg": "Bessere Reihenfolge aktiv.",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "removeLayer": "Entfernen",
+    "toggleLayer": "Umschalten",
+    "pctLabel": "% Rabatt",
+    "fixedValLabel": "Betrag"
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "appTitle": "Sconti cumulabili",
+    "finalPay": "Totale da pagare",
+    "youSave": "Risparmi",
+    "originalTotal": "Originale",
+    "taxLabel": "IVA",
+    "legendPay": "Netto",
+    "legendSave": "Risparmio",
+    "useBetterOrder": "Usa ordine migliore",
+    "copySummary": "Copia riepilogo",
+    "saveSnapshot": "Salva per confronto",
+    "breakdownTitle": "Dettaglio calcoli",
+    "presetsLabel": "Esempi",
+    "presetDept": "Negozio",
+    "presetMega": "Saldi",
+    "presetTaxFree": "Tax-free",
+    "subtotalLabel": "Subtotale / Prezzo",
+    "taxModeLabel": "Imposte",
+    "taxIncluded": "IVA incl.",
+    "taxExcluded": "IVA escl.",
+    "taxNone": "Esente",
+    "taxRateLabel": "Aliquota",
+    "stackTitle": "Ordine sconti",
+    "basisLabel": "Soglie su",
+    "basisCurrent": "Subtotale attuale",
+    "basisOriginal": "Prezzo iniziale",
+    "emptyLayers": "Nessuno sconto. Aggiungi un livello qui sotto.",
+    "typePercent": "% sconto",
+    "typeThreshold": "Spendi X scala Y",
+    "typeFixed": "Buono fisso",
+    "typeGift": "Omaggio",
+    "radarTitle": "Soglie mancanti",
+    "savedTitle": "Confronti salvati",
+    "clearSaved": "Svuota",
+    "emptySaved": "Salva le combinazioni per confrontarle.",
+    "undo": "Annulla",
+    "settingsTitle": "Aspetto e backup",
+    "currencyLabel": "Valuta",
+    "roundingLabel": "Arrotond.",
+    "roundAuto": "Auto",
+    "round0": "Intero",
+    "round2": "2 decimali",
+    "exportJson": "Esporta JSON",
+    "importJson": "Importa JSON",
+    "shareLink": "Copia link formula",
+    "howTitle": "Come funziona",
+    "howDesc": "Gli sconti si applicano dall’alto in basso. Usa ↑ / ↓ per cambiare ordine. Gli omaggi non riducono il totale da pagare.",
+    "privacyNote": "100% locale e offline. Nessun dato inviato.",
+    "offFmt": "-{pct}%",
+    "noDiscount": "Nessuno sconto",
+    "betterOrderFmt": "Altro ordine risparmia {gain} in più.",
+    "giftIncludedFmt": "omaggio {val} incl.",
+    "stepStart": "Partenza",
+    "stepPreTax": "Imponibile",
+    "stepTaxAdd": "IVA ({rate}%)",
+    "stepTaxIncl": "IVA incl. ({rate}%)",
+    "stepFinal": "Totale finale",
+    "layerLabelPlaceholder": "Etichetta (opz.)",
+    "giftNamePlaceholder": "Omaggio (opz.)",
+    "minSpendLabel": "Min",
+    "spendLabel": "Soglia",
+    "saveLabel": "Sconto",
+    "capLabel": "Limite",
+    "repeatLabel": "Ripeti",
+    "includeGiftLabel": "Conta nel % eff.",
+    "giftValLabel": "Valore st.",
+    "needMoreFmt": "Mancano {amt}",
+    "skippedLabel": "Off",
+    "unlockedLabel": "Sbloccato",
+    "cappedTag": "limite",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Aggiungi {need}",
+    "radarUnlockSaveFmt": "per −{save}",
+    "radarUnlockGiftFmt": "per omaggio ({save})",
+    "radarNetCostFmt": "Extra netto: {net}",
+    "radarFreeOrBetter": "Bonus superiore alla differenza!",
+    "radarAllReached": "Tutte le soglie raggiunte.",
+    "radarNextTier": "Livello successivo",
+    "copiedSummary": "Riepilogo copiato.",
+    "copyFailed": "Copia non riuscita.",
+    "linkCopied": "Link copiato.",
+    "savedMsg": "Salvato.",
+    "snapshotDefaultFmt": "Carrello #{n}",
+    "bestBadge": "Migliore",
+    "loadBtn": "Carica",
+    "deleteBtn": "Rimuovi",
+    "clearedMsg": "Svuotato.",
+    "removedLayerMsg": "Livello rimosso.",
+    "clearedSavedMsg": "Elenco svuotato.",
+    "presetLoadedMsg": "Esempio caricato.",
+    "importedMsg": "Backup ripristinato.",
+    "importFailedMsg": "JSON non valido.",
+    "exportedMsg": "JSON scaricato.",
+    "orderAppliedMsg": "Ordine migliore applicato.",
+    "moveUp": "Su",
+    "moveDown": "Giù",
+    "removeLayer": "Rimuovi",
+    "toggleLayer": "Attiva",
+    "pctLabel": "% sconto",
+    "fixedValLabel": "Importo"
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "appTitle": "Калькулятор скидок",
+    "finalPay": "К оплате",
+    "youSave": "Экономия",
+    "originalTotal": "Без скидки",
+    "taxLabel": "Налог",
+    "legendPay": "Итог",
+    "legendSave": "Скидка",
+    "useBetterOrder": "Лучший порядок",
+    "copySummary": "Копировать итог",
+    "saveSnapshot": "Сохранить",
+    "breakdownTitle": "Расчёт по шагам",
+    "presetsLabel": "Примеры",
+    "presetDept": "Универмаг",
+    "presetMega": "Распродажа",
+    "presetTaxFree": "Без налога",
+    "subtotalLabel": "Сумма / Ценник",
+    "taxModeLabel": "Налог",
+    "taxIncluded": "С налогом",
+    "taxExcluded": "Без налога",
+    "taxNone": "Нет налога",
+    "taxRateLabel": "Ставка",
+    "stackTitle": "Порядок скидок",
+    "basisLabel": "Порог от",
+    "basisCurrent": "Текущей суммы",
+    "basisOriginal": "Исходной цены",
+    "emptyLayers": "Скидок пока нет. Добавьте уровень ниже.",
+    "typePercent": "% скидка",
+    "typeThreshold": "От X −Y",
+    "typeFixed": "Купон",
+    "typeGift": "Подарок",
+    "radarTitle": "До следующего порога",
+    "savedTitle": "Сохранённые варианты",
+    "clearSaved": "Очистить",
+    "emptySaved": "Сохраняйте варианты для сравнения.",
+    "undo": "Отменить",
+    "settingsTitle": "Вид и резервная копия",
+    "currencyLabel": "Валюта",
+    "roundingLabel": "Округление",
+    "roundAuto": "Авто",
+    "round0": "Целые",
+    "round2": "2 знака",
+    "exportJson": "Экспорт JSON",
+    "importJson": "Импорт JSON",
+    "shareLink": "Копировать ссылку",
+    "howTitle": "Как считается",
+    "howDesc": "Скидки применяются сверху вниз. Меняйте порядок кнопками ↑ / ↓. Подарки не уменьшают сумму к оплате.",
+    "privacyNote": "100% локально и офлайн. Данные не отправляются.",
+    "offFmt": "-{pct}%",
+    "noDiscount": "Без скидки",
+    "betterOrderFmt": "Другой порядок экономит ещё {gain}.",
+    "giftIncludedFmt": "подарок {val}",
+    "stepStart": "Начало",
+    "stepPreTax": "До налога",
+    "stepTaxAdd": "Налог ({rate}%)",
+    "stepTaxIncl": "Вкл. налог ({rate}%)",
+    "stepFinal": "К оплате",
+    "layerLabelPlaceholder": "Название",
+    "giftNamePlaceholder": "Подарок",
+    "minSpendLabel": "Мин",
+    "spendLabel": "От",
+    "saveLabel": "Скидка",
+    "capLabel": "Лимит",
+    "repeatLabel": "Повтор",
+    "includeGiftLabel": "Учитывать в %",
+    "giftValLabel": "Ценность",
+    "needMoreFmt": "Ещё {amt}",
+    "skippedLabel": "Выкл",
+    "unlockedLabel": "Готово",
+    "cappedTag": "лимит",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Добавьте {need}",
+    "radarUnlockSaveFmt": "для −{save}",
+    "radarUnlockGiftFmt": "за подарок ({save})",
+    "radarNetCostFmt": "Доплата: {net}",
+    "radarFreeOrBetter": "Скидка больше доплаты!",
+    "radarAllReached": "Все пороги достигнуты.",
+    "radarNextTier": "Следующий шаг",
+    "copiedSummary": "Скопировано.",
+    "copyFailed": "Ошибка копирования.",
+    "linkCopied": "Ссылка скопирована.",
+    "savedMsg": "Сохранено.",
+    "snapshotDefaultFmt": "Вариант #{n}",
+    "bestBadge": "Лучший",
+    "loadBtn": "Открыть",
+    "deleteBtn": "Удалить",
+    "clearedMsg": "Очищено.",
+    "removedLayerMsg": "Удалено.",
+    "clearedSavedMsg": "Список очищен.",
+    "presetLoadedMsg": "Пример загружен.",
+    "importedMsg": "Копия загружена.",
+    "importFailedMsg": "Неверный JSON.",
+    "exportedMsg": "JSON скачан.",
+    "orderAppliedMsg": "Применён лучший порядок.",
+    "moveUp": "Вверх",
+    "moveDown": "Вниз",
+    "removeLayer": "Удалить",
+    "toggleLayer": "Вкл/выкл",
+    "pctLabel": "% скидки",
+    "fixedValLabel": "Сумма"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "appTitle": "Katlı İndirim Hesaplama",
+    "finalPay": "Ödenecek",
+    "youSave": "Kazanç",
+    "originalTotal": "İlk fiyat",
+    "taxLabel": "Vergi",
+    "legendPay": "Net",
+    "legendSave": "İndirim",
+    "useBetterOrder": "Daha iyi sırayı kullan",
+    "copySummary": "Özeti kopyala",
+    "saveSnapshot": "Karşılaştır",
+    "breakdownTitle": "Adım adım döküm",
+    "presetsLabel": "Örnekler",
+    "presetDept": "Mağaza",
+    "presetMega": "Büyük indirim",
+    "presetTaxFree": "Vergisiz",
+    "subtotalLabel": "Ara toplam / Etiket",
+    "taxModeLabel": "Vergi",
+    "taxIncluded": "Dahil",
+    "taxExcluded": "Hariç",
+    "taxNone": "Vergisiz",
+    "taxRateLabel": "Oran",
+    "stackTitle": "İndirim sırası",
+    "basisLabel": "Eşik tabanı",
+    "basisCurrent": "Güncel tutar",
+    "basisOriginal": "İlk fiyat",
+    "emptyLayers": "Henüz indirim yok. Aşağıdan ekleyin.",
+    "typePercent": "% indirim",
+    "typeThreshold": "X harca Y düş",
+    "typeFixed": "Kupon",
+    "typeGift": "Hediye",
+    "radarTitle": "Eşik kontrolü",
+    "savedTitle": "Kayıtlı karşılaştırmalar",
+    "clearSaved": "Temizle",
+    "emptySaved": "Sepetleri yan yana karşılaştırmak için kaydedin.",
+    "undo": "Geri al",
+    "settingsTitle": "Görünüm ve yedek",
+    "currencyLabel": "Para birimi",
+    "roundingLabel": "Yuvarlama",
+    "roundAuto": "Oto",
+    "round0": "Tam sayı",
+    "round2": "2 hane",
+    "exportJson": "JSON dışa aktar",
+    "importJson": "JSON içe aktar",
+    "shareLink": "Bağlantıyı kopyala",
+    "howTitle": "Nasıl çalışır",
+    "howDesc": "İndirimler yukarıdan aşağı uygulanır. ↑ / ↓ ile sırayı değiştirin. Hediyeler nakit tutarı düşürmez.",
+    "privacyNote": "100% yerel ve çevrimdışı. Veriler cihazınızda kalır.",
+    "offFmt": "%{pct} ind.",
+    "noDiscount": "İndirim yok",
+    "betterOrderFmt": "Başka sıra {gain} daha fazla kazandırır.",
+    "giftIncludedFmt": "{val} hediye dahil",
+    "stepStart": "Başlangıç",
+    "stepPreTax": "Vergi öncesi",
+    "stepTaxAdd": "Vergi ({rate}%)",
+    "stepTaxIncl": "Dahil vergi ({rate}%)",
+    "stepFinal": "Son tutar",
+    "layerLabelPlaceholder": "Etiket (ops.)",
+    "giftNamePlaceholder": "Hediye adı",
+    "minSpendLabel": "Min",
+    "spendLabel": "Eşik",
+    "saveLabel": "Düş",
+    "capLabel": "Üst limit",
+    "repeatLabel": "Tekrarla",
+    "includeGiftLabel": "Orana dahil et",
+    "giftValLabel": "Değer",
+    "needMoreFmt": "{amt} daha",
+    "skippedLabel": "Kapalı",
+    "unlockedLabel": "Açıldı",
+    "cappedTag": "limit",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "{need} ekle",
+    "radarUnlockSaveFmt": "ve {save} kazan",
+    "radarUnlockGiftFmt": "hediye ({save})",
+    "radarNetCostFmt": "Net ek tutar: {net}",
+    "radarFreeOrBetter": "İndirim ek tutardan fazla!",
+    "radarAllReached": "Tüm eşiklere ulaşıldı.",
+    "radarNextTier": "Sonraki kademe",
+    "copiedSummary": "Özet kopyalandı.",
+    "copyFailed": "Kopyalanamadı.",
+    "linkCopied": "Bağlantı kopyalandı.",
+    "savedMsg": "Kaydedildi.",
+    "snapshotDefaultFmt": "Sepet #{n}",
+    "bestBadge": "En ucuz",
+    "loadBtn": "Yükle",
+    "deleteBtn": "Sil",
+    "clearedMsg": "Temizlendi.",
+    "removedLayerMsg": "Katman silindi.",
+    "clearedSavedMsg": "Liste temizlendi.",
+    "presetLoadedMsg": "Örnek yüklendi.",
+    "importedMsg": "Yedek yüklendi.",
+    "importFailedMsg": "Geçersiz JSON.",
+    "exportedMsg": "JSON indirildi.",
+    "orderAppliedMsg": "En iyi sıra uygulandı.",
+    "moveUp": "Yukarı",
+    "moveDown": "Aşağı",
+    "removeLayer": "Sil",
+    "toggleLayer": "Aç/kapat",
+    "pctLabel": "% oran",
+    "fixedValLabel": "Tutar"
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "appTitle": "حاسبة الخصومات المتراكمة",
+    "finalPay": "المبلغ النهائي",
+    "youSave": "التوفير",
+    "originalTotal": "الأصلي",
+    "taxLabel": "الضريبة",
+    "legendPay": "الصافي",
+    "legendSave": "الخصم",
+    "useBetterOrder": "استخدام الترتيب الأفضل",
+    "copySummary": "نسخ الملخص",
+    "saveSnapshot": "حفظ للمقارنة",
+    "breakdownTitle": "تفاصيل الحساب",
+    "presetsLabel": "أمثلة",
+    "presetDept": "متجر",
+    "presetMega": "تخفيض كبير",
+    "presetTaxFree": "معفى",
+    "subtotalLabel": "المجموع الفرعي / السعر",
+    "taxModeLabel": "الضريبة",
+    "taxIncluded": "شامل",
+    "taxExcluded": "غير شامل",
+    "taxNone": "بلا ضريبة",
+    "taxRateLabel": "النسبة",
+    "stackTitle": "ترتيب الخصومات",
+    "basisLabel": "الحد الأدنى على",
+    "basisCurrent": "المبلغ الحالي",
+    "basisOriginal": "السعر الأصلي",
+    "emptyLayers": "لا توجد خصومات بعد. أضف خصمًا أدناه.",
+    "typePercent": "خصم %",
+    "typeThreshold": "أنفق X ووفر Y",
+    "typeFixed": "قسيمة ثابتة",
+    "typeGift": "هدية",
+    "radarTitle": "الحدود المتبقية",
+    "savedTitle": "المقارنات المحفوظة",
+    "clearSaved": "مسح القائمة",
+    "emptySaved": "احفظ السلال للمقارنة جنبًا إلى جنب.",
+    "undo": "تراجع",
+    "settingsTitle": "العرض والنسخ الاحتياطي",
+    "currencyLabel": "العملة",
+    "roundingLabel": "التقريب",
+    "roundAuto": "تلقائي",
+    "round0": "عدد صحيح",
+    "round2": "رقمان عشريان",
+    "exportJson": "تصدير JSON",
+    "importJson": "استيراد JSON",
+    "shareLink": "نسخ رابط المعادلة",
+    "howTitle": "طريقة الحساب",
+    "howDesc": "تُطبّق الخصومات من الأعلى للأسفل. استخدم ↑ / ↓ لتغيير الترتيب. الهدايا لا تخفض الدفع النقدي.",
+    "privacyNote": "يعمل محليًا 100% دون اتصال ودون إرسال أي بيانات.",
+    "offFmt": "خصم {pct}%",
+    "noDiscount": "دون خصم",
+    "betterOrderFmt": "ترتيب آخر يوفر {gain} أكثر.",
+    "giftIncludedFmt": "يشمل هدية {val}",
+    "stepStart": "البداية",
+    "stepPreTax": "قبل الضريبة",
+    "stepTaxAdd": "الضريبة ({rate}%)",
+    "stepTaxIncl": "شامل ضريبة ({rate}%)",
+    "stepFinal": "الإجمالي النهائي",
+    "layerLabelPlaceholder": "تسمية (اختياري)",
+    "giftNamePlaceholder": "اسم الهدية",
+    "minSpendLabel": "الحد",
+    "spendLabel": "أنفق",
+    "saveLabel": "وفر",
+    "capLabel": "الحد الأقصى",
+    "repeatLabel": "تكرار",
+    "includeGiftLabel": "احتساب في النسبة",
+    "giftValLabel": "القيمة",
+    "needMoreFmt": "ينقص {amt}",
+    "skippedLabel": "موقوف",
+    "unlockedLabel": "مكتمل",
+    "cappedTag": "سقف",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "أضف {need}",
+    "radarUnlockSaveFmt": "لتوفير {save}",
+    "radarUnlockGiftFmt": "للحصول على هدية ({save})",
+    "radarNetCostFmt": "التكلفة الإضافية: {net}",
+    "radarFreeOrBetter": "الخصم يفوق الإضافة!",
+    "radarAllReached": "تم بلوغ كل الحدود.",
+    "radarNextTier": "المستوى التالي",
+    "copiedSummary": "تم نسخ الملخص.",
+    "copyFailed": "تعذر النسخ.",
+    "linkCopied": "تم نسخ الرابط.",
+    "savedMsg": "تم الحفظ للمقارنة.",
+    "snapshotDefaultFmt": "سلة #{n}",
+    "bestBadge": "الأقل",
+    "loadBtn": "تحميل",
+    "deleteBtn": "حذف",
+    "clearedMsg": "تم المسح.",
+    "removedLayerMsg": "تمت إزالة الخصم.",
+    "clearedSavedMsg": "تم مسح القائمة.",
+    "presetLoadedMsg": "تم تحميل المثال.",
+    "importedMsg": "تمت الاستعادة.",
+    "importFailedMsg": "ملف JSON غير صالح.",
+    "exportedMsg": "تم تنزيل JSON.",
+    "orderAppliedMsg": "تم تطبيق الترتيب الأفضل.",
+    "moveUp": "أعلى",
+    "moveDown": "أسفل",
+    "removeLayer": "حذف",
+    "toggleLayer": "تفعيل",
+    "pctLabel": "نسبة %",
+    "fixedValLabel": "القيمة"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "appTitle": "संयुक्त छूट कैलकुलेटर",
+    "finalPay": "देय राशि",
+    "youSave": "बचत",
+    "originalTotal": "मूल कीमत",
+    "taxLabel": "कर",
+    "legendPay": "शुद्ध",
+    "legendSave": "बचत",
+    "useBetterOrder": "बेहतर क्रम लगाएँ",
+    "copySummary": "सारांश कॉपी करें",
+    "saveSnapshot": "तुलना हेतु सहेजें",
+    "breakdownTitle": "चरणबद्ध विवरण",
+    "presetsLabel": "उदाहरण",
+    "presetDept": "स्टोर",
+    "presetMega": "महा सेल",
+    "presetTaxFree": "कर-मुक्त",
+    "subtotalLabel": "उप-योग / मूल्य",
+    "taxModeLabel": "कर प्रकार",
+    "taxIncluded": "कर सहित",
+    "taxExcluded": "कर रहित",
+    "taxNone": "कोई कर नहीं",
+    "taxRateLabel": "दर",
+    "stackTitle": "छूट का क्रम",
+    "basisLabel": "सीमा आधार",
+    "basisCurrent": "वर्तमान राशि",
+    "basisOriginal": "मूल कीमत",
+    "emptyLayers": "अभी कोई छूट नहीं। नीचे से जोड़ें।",
+    "typePercent": "% छूट",
+    "typeThreshold": "X पर Y छूट",
+    "typeFixed": "कूपन",
+    "typeGift": "मुफ़्त उपहार",
+    "radarTitle": "सीमा जाँच",
+    "savedTitle": "सहेजी तुलनाएँ",
+    "clearSaved": "सूची साफ़ करें",
+    "emptySaved": "विकल्पों की तुलना के लिए सहेजें।",
+    "undo": "पूर्ववत",
+    "settingsTitle": "प्रदर्शन और बैकअप",
+    "currencyLabel": "मुद्रा",
+    "roundingLabel": "राउंडिंग",
+    "roundAuto": "ऑटो",
+    "round0": "पूर्णांक",
+    "round2": "2 दशमलव",
+    "exportJson": "JSON निर्यात",
+    "importJson": "JSON आयात",
+    "shareLink": "फ़ॉर्मूला लिंक कॉपी",
+    "howTitle": "यह कैसे काम करता है",
+    "howDesc": "छूट ऊपर से नीचे लागू होती है। क्रम बदलने के लिए ↑ / ↓ दबाएँ। उपहार नकद देय राशि नहीं घटाते।",
+    "privacyNote": "100% स्थानीय और ऑफ़लाइन। कोई डेटा बाहर नहीं जाता।",
+    "offFmt": "{pct}% छूट",
+    "noDiscount": "छूट नहीं",
+    "betterOrderFmt": "दूसरे क्रम से {gain} अधिक बचत।",
+    "giftIncludedFmt": "उपहार {val} सहित",
+    "stepStart": "प्रारंभ",
+    "stepPreTax": "कर पूर्व",
+    "stepTaxAdd": "कर ({rate}%)",
+    "stepTaxIncl": "कर शामिल ({rate}%)",
+    "stepFinal": "अंतिम राशि",
+    "layerLabelPlaceholder": "नाम (वैकल्पिक)",
+    "giftNamePlaceholder": "उपहार नाम",
+    "minSpendLabel": "न्यूनतम",
+    "spendLabel": "खर्च",
+    "saveLabel": "बचत",
+    "capLabel": "अधिकतम",
+    "repeatLabel": "दोहराएँ",
+    "includeGiftLabel": "प्रभावी % में जोड़ें",
+    "giftValLabel": "मूल्य",
+    "needMoreFmt": "{amt} और",
+    "skippedLabel": "बंद",
+    "unlockedLabel": "प्राप्त",
+    "cappedTag": "सीमा",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "{need} और जोड़ें",
+    "radarUnlockSaveFmt": "{save} बचाने के लिए",
+    "radarUnlockGiftFmt": "उपहार ({save})",
+    "radarNetCostFmt": "शुद्ध अतिरिक्त: {net}",
+    "radarFreeOrBetter": "छूट अतिरिक्त से अधिक!",
+    "radarAllReached": "सभी सीमाएँ पूरी हुईं।",
+    "radarNextTier": "अगला स्तर",
+    "copiedSummary": "सारांश कॉपी हुआ।",
+    "copyFailed": "कॉपी विफल।",
+    "linkCopied": "लिंक कॉपी हुआ।",
+    "savedMsg": "तुलना में सहेजा गया।",
+    "snapshotDefaultFmt": "कार्ट #{n}",
+    "bestBadge": "सबसे कम",
+    "loadBtn": "लोड",
+    "deleteBtn": "हटाएँ",
+    "clearedMsg": "साफ़ हुआ।",
+    "removedLayerMsg": "हटाया गया।",
+    "clearedSavedMsg": "सूची साफ़।",
+    "presetLoadedMsg": "उदाहरण लोड हुआ।",
+    "importedMsg": "बैकअप लोड।",
+    "importFailedMsg": "अमान्य JSON।",
+    "exportedMsg": "JSON सहेजा गया।",
+    "orderAppliedMsg": "बेहतर क्रम लागू।",
+    "moveUp": "ऊपर",
+    "moveDown": "नीचे",
+    "removeLayer": "हटाएँ",
+    "toggleLayer": "चालू/बंद",
+    "pctLabel": "% छूट",
+    "fixedValLabel": "राशि"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "appTitle": "যৌথ ছাড় ক্যালকুলেটর",
+    "finalPay": "পরিশোধযোগ্য",
+    "youSave": "সাশ্রয়",
+    "originalTotal": "আসল দাম",
+    "taxLabel": "কর",
+    "legendPay": "নিট",
+    "legendSave": "ছাড়",
+    "useBetterOrder": "ভালো ক্রম দিন",
+    "copySummary": "সারাংশ কপি",
+    "saveSnapshot": "তুলনায় রাখুন",
+    "breakdownTitle": "ধাপে ধাপে হিসাব",
+    "presetsLabel": "উদাহরণ",
+    "presetDept": "স্টোর",
+    "presetMega": "মেগা সেল",
+    "presetTaxFree": "করমুক্ত",
+    "subtotalLabel": "মোট / মূল্য",
+    "taxModeLabel": "কর ধরন",
+    "taxIncluded": "করসহ",
+    "taxExcluded": "কর ছাড়া",
+    "taxNone": "কর নেই",
+    "taxRateLabel": "হার",
+    "stackTitle": "ছাড়ের ক্রম",
+    "basisLabel": "শর্তের ভিত্তি",
+    "basisCurrent": "বর্তমান মূল্য",
+    "basisOriginal": "মূল দাম",
+    "emptyLayers": "এখনো কোনো ছাড় নেই। নিচে যোগ করুন।",
+    "typePercent": "% ছাড়",
+    "typeThreshold": "X এ Y ছাড়",
+    "typeFixed": "কুপন",
+    "typeGift": "উপহার",
+    "radarTitle": "সীমা যাচাই",
+    "savedTitle": "সংরক্ষিত তুলনা",
+    "clearSaved": "মুছে ফেলুন",
+    "emptySaved": "পাশাপাশি তুলনা করতে সংরক্ষণ করুন।",
+    "undo": "পূর্বাবস্থা",
+    "settingsTitle": "প্রদর্শন ও ব্যাকআপ",
+    "currencyLabel": "মুদ্রা",
+    "roundingLabel": "রাউন্ডিং",
+    "roundAuto": "অটো",
+    "round0": "পূর্ণসংখ্যা",
+    "round2": "২ দশমিক",
+    "exportJson": "JSON রপ্তানি",
+    "importJson": "JSON আমদানি",
+    "shareLink": "লিঙ্ক কপি",
+    "howTitle": "হিসাব পদ্ধতি",
+    "howDesc": "ছাড় ওপর থেকে নিচে হিসাব হয়। ↑ / ↓ দিয়ে ক্রম বদলান। উপহার নগদ মূল্য কমায় না।",
+    "privacyNote": "১০০% লোকাল ও অফলাইন। কোনো ডেটা বাইরে যায় না।",
+    "offFmt": "{pct}% ছাড়",
+    "noDiscount": "ছাড় নেই",
+    "betterOrderFmt": "অন্য ক্রমে {gain} বেশি সাশ্রয়।",
+    "giftIncludedFmt": "উপহার {val} সহ",
+    "stepStart": "শুরু",
+    "stepPreTax": "কর পূর্ব",
+    "stepTaxAdd": "কর ({rate}%)",
+    "stepTaxIncl": "অন্তর্ভুক্ত কর ({rate}%)",
+    "stepFinal": "চূড়ান্ত মূল্য",
+    "layerLabelPlaceholder": "নাম (ঐচ্ছিক)",
+    "giftNamePlaceholder": "উপহারের নাম",
+    "minSpendLabel": "ন্যূনতম",
+    "spendLabel": "খরচ",
+    "saveLabel": "ছাড়",
+    "capLabel": "সর্বোচ্চ",
+    "repeatLabel": "পুনরাবৃত্তি",
+    "includeGiftLabel": "হিসাবে ধরুন",
+    "giftValLabel": "মান",
+    "needMoreFmt": "আরও {amt}",
+    "skippedLabel": "বন্ধ",
+    "unlockedLabel": "অর্জিত",
+    "cappedTag": "সীমা",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "আরও {need} যোগ করুন",
+    "radarUnlockSaveFmt": "{save} ছাড়ের জন্য",
+    "radarUnlockGiftFmt": "উপহার ({save})",
+    "radarNetCostFmt": "অতিরিক্ত খরচ: {net}",
+    "radarFreeOrBetter": "ছাড় অতিরিক্তের বেশি!",
+    "radarAllReached": "সব সীমা পূর্ণ হয়েছে।",
+    "radarNextTier": "পরের ধাপ",
+    "copiedSummary": "কপি হয়েছে।",
+    "copyFailed": "কপি ব্যর্থ।",
+    "linkCopied": "লিঙ্ক কপি হয়েছে।",
+    "savedMsg": "তুলনায় সংরক্ষিত।",
+    "snapshotDefaultFmt": "কার্ট #{n}",
+    "bestBadge": "সবচেয়ে কম",
+    "loadBtn": "লোড",
+    "deleteBtn": "মুছুন",
+    "clearedMsg": "পরিষ্কার হয়েছে।",
+    "removedLayerMsg": "মুছে ফেলা হয়েছে।",
+    "clearedSavedMsg": "তালিকা খালি।",
+    "presetLoadedMsg": "উদাহরণ লোড হয়েছে।",
+    "importedMsg": "ব্যাকআপ লোড।",
+    "importFailedMsg": "অবৈধ JSON।",
+    "exportedMsg": "JSON সংরক্ষিত।",
+    "orderAppliedMsg": "ভালো ক্রম চালু।",
+    "moveUp": "ওপরে",
+    "moveDown": "নিচে",
+    "removeLayer": "মুছুন",
+    "toggleLayer": "চালু/বন্ধ",
+    "pctLabel": "% ছাড়",
+    "fixedValLabel": "পরিমাণ"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "appTitle": "Kalkulator Diskon Tumpuk",
+    "finalPay": "Total bayar",
+    "youSave": "Hemat",
+    "originalTotal": "Harga awal",
+    "taxLabel": "Pajak",
+    "legendPay": "Bersih",
+    "legendSave": "Hemat",
+    "useBetterOrder": "Pakai urutan lebih hemat",
+    "copySummary": "Salin ringkasan",
+    "saveSnapshot": "Simpan bandingan",
+    "breakdownTitle": "Rincian hitungan",
+    "presetsLabel": "Contoh",
+    "presetDept": "Toko",
+    "presetMega": "Promo besar",
+    "presetTaxFree": "Bebas pajak",
+    "subtotalLabel": "Subtotal / Harga label",
+    "taxModeLabel": "Pajak",
+    "taxIncluded": "Termasuk",
+    "taxExcluded": "Belum pajak",
+    "taxNone": "Tanpa pajak",
+    "taxRateLabel": "Tarif",
+    "stackTitle": "Urutan diskon",
+    "basisLabel": "Dasar syarat",
+    "basisCurrent": "Subtotal saat ini",
+    "basisOriginal": "Harga awal",
+    "emptyLayers": "Belum ada diskon. Tambahkan di bawah.",
+    "typePercent": "% diskon",
+    "typeThreshold": "Belanja X hemat Y",
+    "typeFixed": "Kupon tetap",
+    "typeGift": "Hadiah",
+    "radarTitle": "Cek batas promo",
+    "savedTitle": "Perbandingan tersimpan",
+    "clearSaved": "Kosongkan",
+    "emptySaved": "Simpan kombinasi untuk dibandingkan.",
+    "undo": "Urungkan",
+    "settingsTitle": "Tampilan & cadangan",
+    "currencyLabel": "Mata uang",
+    "roundingLabel": "Pembulatan",
+    "roundAuto": "Otomatis",
+    "round0": "Bulat",
+    "round2": "2 desimal",
+    "exportJson": "Ekspor JSON",
+    "importJson": "Impor JSON",
+    "shareLink": "Salin tautan rumus",
+    "howTitle": "Cara kerja",
+    "howDesc": "Diskon dihitung dari atas ke bawah. Gunakan ↑ / ↓ untuk mengubah urutan. Hadiah tidak mengurangi tagihan tunai.",
+    "privacyNote": "100% lokal & luring. Data tidak pernah keluar dari perangkat.",
+    "offFmt": "Hemat {pct}%",
+    "noDiscount": "Tanpa diskon",
+    "betterOrderFmt": "Urutan lain hemat {gain} lagi.",
+    "giftIncludedFmt": "incl. hadiah {val}",
+    "stepStart": "Awal",
+    "stepPreTax": "Sebelum pajak",
+    "stepTaxAdd": "Pajak ({rate}%)",
+    "stepTaxIncl": "Termasuk pajak ({rate}%)",
+    "stepFinal": "Total akhir",
+    "layerLabelPlaceholder": "Label (opsional)",
+    "giftNamePlaceholder": "Nama hadiah",
+    "minSpendLabel": "Min",
+    "spendLabel": "Min",
+    "saveLabel": "Potong",
+    "capLabel": "Maks",
+    "repeatLabel": "Kelipatan",
+    "includeGiftLabel": "Hitung di % efektif",
+    "giftValLabel": "Nilai est.",
+    "needMoreFmt": "Kurang {amt}",
+    "skippedLabel": "Nonaktif",
+    "unlockedLabel": "Tercapai",
+    "cappedTag": "maks",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Tambah {need}",
+    "radarUnlockSaveFmt": "untuk hemat {save}",
+    "radarUnlockGiftFmt": "hadiah ({save})",
+    "radarNetCostFmt": "Tambahan bersih: {net}",
+    "radarFreeOrBetter": "Diskon melebihi tambahan!",
+    "radarAllReached": "Semua batas terpenuhi.",
+    "radarNextTier": "Tahap berikutnya",
+    "copiedSummary": "Ringkasan disalin.",
+    "copyFailed": "Gagal menyalin.",
+    "linkCopied": "Tautan disalin.",
+    "savedMsg": "Tersimpan.",
+    "snapshotDefaultFmt": "Keranjang #{n}",
+    "bestBadge": "Termurah",
+    "loadBtn": "Muat",
+    "deleteBtn": "Hapus",
+    "clearedMsg": "Dibersihkan.",
+    "removedLayerMsg": "Lapisan dihapus.",
+    "clearedSavedMsg": "Daftar dikosongkan.",
+    "presetLoadedMsg": "Contoh dimuat.",
+    "importedMsg": "Cadangan dipulihkan.",
+    "importFailedMsg": "JSON tidak valid.",
+    "exportedMsg": "JSON diunduh.",
+    "orderAppliedMsg": "Urutan terbaik diterapkan.",
+    "moveUp": "Naik",
+    "moveDown": "Turun",
+    "removeLayer": "Hapus",
+    "toggleLayer": "Aktifkan",
+    "pctLabel": "% diskon",
+    "fixedValLabel": "Potongan"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "appTitle": "Tính giảm giá cộng dồn",
+    "finalPay": "Cần trả",
+    "youSave": "Tiết kiệm",
+    "originalTotal": "Giá gốc",
+    "taxLabel": "Thuế",
+    "legendPay": "Thực trả",
+    "legendSave": "Giảm",
+    "useBetterOrder": "Dùng thứ tự lợi hơn",
+    "copySummary": "Chép tóm tắt",
+    "saveSnapshot": "Lưu so sánh",
+    "breakdownTitle": "Chi tiết từng bước",
+    "presetsLabel": "Ví dụ",
+    "presetDept": "Cửa hàng",
+    "presetMega": "Siêu sale",
+    "presetTaxFree": "Miễn thuế",
+    "subtotalLabel": "Tạm tính / Giá niêm yết",
+    "taxModeLabel": "Thuế",
+    "taxIncluded": "Gồm thuế",
+    "taxExcluded": "Chưa thuế",
+    "taxNone": "Miễn thuế",
+    "taxRateLabel": "Thuế suất",
+    "stackTitle": "Thứ tự giảm giá",
+    "basisLabel": "Xét điều kiện theo",
+    "basisCurrent": "Tạm tính hiện tại",
+    "basisOriginal": "Giá gốc",
+    "emptyLayers": "Chưa có mức giảm nào. Thêm bên dưới.",
+    "typePercent": "% giảm",
+    "typeThreshold": "Đơn X giảm Y",
+    "typeFixed": "Mã cố định",
+    "typeGift": "Quà tặng",
+    "radarTitle": "Kiểm tra mốc mua thêm",
+    "savedTitle": "Bảng so sánh đã lưu",
+    "clearSaved": "Xóa danh sách",
+    "emptySaved": "Lưu các cách áp mã để so sánh cạnh nhau.",
+    "undo": "Hoàn tác",
+    "settingsTitle": "Hiển thị & sao lưu",
+    "currencyLabel": "Tiền tệ",
+    "roundingLabel": "Làm tròn",
+    "roundAuto": "Tự động",
+    "round0": "Số nguyên",
+    "round2": "2 số lẻ",
+    "exportJson": "Xuất JSON",
+    "importJson": "Nhập JSON",
+    "shareLink": "Chép liên kết công thức",
+    "howTitle": "Cách tính",
+    "howDesc": "Các mức giảm áp dụng từ trên xuống dưới. Dùng ↑ / ↓ để đổi thứ tự. Quà tặng không trừ tiền mặt.",
+    "privacyNote": "100% cục bộ và ngoại tuyến. Không gửi dữ liệu đi đâu.",
+    "offFmt": "Giảm {pct}%",
+    "noDiscount": "Không giảm",
+    "betterOrderFmt": "Đổi thứ tự tiết kiệm thêm {gain}.",
+    "giftIncludedFmt": "gồm quà {val}",
+    "stepStart": "Ban đầu",
+    "stepPreTax": "Trước thuế",
+    "stepTaxAdd": "Thuế ({rate}%)",
+    "stepTaxIncl": "Gồm thuế ({rate}%)",
+    "stepFinal": "Tổng trả",
+    "layerLabelPlaceholder": "Ghi chú (tùy chọn)",
+    "giftNamePlaceholder": "Tên quà",
+    "minSpendLabel": "Từ",
+    "spendLabel": "Đơn",
+    "saveLabel": "Giảm",
+    "capLabel": "Tối đa",
+    "repeatLabel": "Cộng dồn",
+    "includeGiftLabel": "Tính vào % thực",
+    "giftValLabel": "Giá trị",
+    "needMoreFmt": "Thiếu {amt}",
+    "skippedLabel": "Tắt",
+    "unlockedLabel": "Đạt",
+    "cappedTag": "chạm trần",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "Mua thêm {need}",
+    "radarUnlockSaveFmt": "để giảm {save}",
+    "radarUnlockGiftFmt": "nhận quà ({save})",
+    "radarNetCostFmt": "Chi thêm thực: {net}",
+    "radarFreeOrBetter": "Mức giảm lớn hơn phần bù!",
+    "radarAllReached": "Đã đạt mọi mốc.",
+    "radarNextTier": "Mốc tiếp theo",
+    "copiedSummary": "Đã chép tóm tắt.",
+    "copyFailed": "Không chép được.",
+    "linkCopied": "Đã chép liên kết.",
+    "savedMsg": "Đã lưu để so sánh.",
+    "snapshotDefaultFmt": "Giỏ #{n}",
+    "bestBadge": "Rẻ nhất",
+    "loadBtn": "Tải",
+    "deleteBtn": "Xóa",
+    "clearedMsg": "Đã xóa.",
+    "removedLayerMsg": "Đã gỡ tầng giảm.",
+    "clearedSavedMsg": "Đã xóa danh sách.",
+    "presetLoadedMsg": "Đã tải ví dụ.",
+    "importedMsg": "Đã khôi phục JSON.",
+    "importFailedMsg": "Tệp JSON không hợp lệ.",
+    "exportedMsg": "Đã tải JSON.",
+    "orderAppliedMsg": "Đã đổi thứ tự tốt hơn.",
+    "moveUp": "Lên",
+    "moveDown": "Xuống",
+    "removeLayer": "Xóa",
+    "toggleLayer": "Bật/tắt",
+    "pctLabel": "% giảm",
+    "fixedValLabel": "Số tiền"
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "appTitle": "คำนวณส่วนลดซ้อน",
+    "finalPay": "ยอดสุทธิ",
+    "youSave": "ประหยัด",
+    "originalTotal": "ราคาเต็ม",
+    "taxLabel": "ภาษี",
+    "legendPay": "จ่ายจริง",
+    "legendSave": "ส่วนลด",
+    "useBetterOrder": "ใช้ลำดับที่คุ้มกว่า",
+    "copySummary": "คัดลอกสรุป",
+    "saveSnapshot": "บันทึกเทียบ",
+    "breakdownTitle": "ขั้นตอนการคำนวณ",
+    "presetsLabel": "ตัวอย่าง",
+    "presetDept": "ห้าง",
+    "presetMega": "เซลล์ใหญ่",
+    "presetTaxFree": "ปลอดภาษี",
+    "subtotalLabel": "ยอดรวม / ราคาป้าย",
+    "taxModeLabel": "ภาษี",
+    "taxIncluded": "รวมภาษี",
+    "taxExcluded": "ยังไม่รวมภาษี",
+    "taxNone": "ปลอดภาษี",
+    "taxRateLabel": "อัตรา",
+    "stackTitle": "ลำดับส่วนลด",
+    "basisLabel": "เกณฑ์ยอดขั้นต่ำ",
+    "basisCurrent": "ยอดหลังลด",
+    "basisOriginal": "ราคาเดิม",
+    "emptyLayers": "ยังไม่มีส่วนลด กดเพิ่มด้านล่าง",
+    "typePercent": "ลด %",
+    "typeThreshold": "ครบ X ลด Y",
+    "typeFixed": "คูปองคงที่",
+    "typeGift": "ของแถม",
+    "radarTitle": "เช็กยอดครบโปร",
+    "savedTitle": "รายการเปรียบเทียบ",
+    "clearSaved": "ล้างรายการ",
+    "emptySaved": "บันทึกเพื่อเปรียบเทียบหลายร้านได้พร้อมกัน",
+    "undo": "เลิกทำ",
+    "settingsTitle": "การแสดงผลและสำรอง",
+    "currencyLabel": "สกุลเงิน",
+    "roundingLabel": "ปัดเศษ",
+    "roundAuto": "อัตโนมัติ",
+    "round0": "จำนวนเต็ม",
+    "round2": "ทศนิยม 2",
+    "exportJson": "ส่งออก JSON",
+    "importJson": "นำเข้า JSON",
+    "shareLink": "คัดลอกลิงก์สูตร",
+    "howTitle": "วิธีคำนวณ",
+    "howDesc": "ส่วนลดคำนวณจากบนลงล่าง กด ↑ / ↓ เพื่อสลับลำดับ ของแถมไม่หักจากยอดเงินสด",
+    "privacyNote": "ทำงานบนเครื่อง 100% ออฟไลน์ ไม่ส่งข้อมูลออกภายนอก",
+    "offFmt": "ลด {pct}%",
+    "noDiscount": "ไม่ลด",
+    "betterOrderFmt": "สลับลำดับประหยัดเพิ่ม {gain}",
+    "giftIncludedFmt": "รวมของแถม {val}",
+    "stepStart": "ราคาเริ่ม",
+    "stepPreTax": "ก่อนภาษี",
+    "stepTaxAdd": "ภาษี ({rate}%)",
+    "stepTaxIncl": "รวมภาษี ({rate}%)",
+    "stepFinal": "ยอดจ่ายสุทธิ",
+    "layerLabelPlaceholder": "ชื่อ (ไม่บังคับ)",
+    "giftNamePlaceholder": "ชื่อของแถม",
+    "minSpendLabel": "ขั้นต่ำ",
+    "spendLabel": "ครบ",
+    "saveLabel": "ลด",
+    "capLabel": "สูงสุด",
+    "repeatLabel": "ทบยอด",
+    "includeGiftLabel": "รวมใน % สุทธิ",
+    "giftValLabel": "มูลค่า",
+    "needMoreFmt": "ขาด {amt}",
+    "skippedLabel": "ปิด",
+    "unlockedLabel": "ได้รับ",
+    "cappedTag": "เต็มเพดาน",
+    "timesFmt": "×{n}",
+    "radarAddFmt": "เพิ่ม {need}",
+    "radarUnlockSaveFmt": "เพื่อลด {save}",
+    "radarUnlockGiftFmt": "รับของแถม ({save})",
+    "radarNetCostFmt": "จ่ายเพิ่มสุทธิ: {net}",
+    "radarFreeOrBetter": "ส่วนลดคุ้มกว่ายอดเพิ่ม!",
+    "radarAllReached": "ครบทุกเงื่อนไขแล้ว",
+    "radarNextTier": "ขั้นถัดไป",
+    "copiedSummary": "คัดลอกแล้ว",
+    "copyFailed": "คัดลอกไม่สำเร็จ",
+    "linkCopied": "คัดลอกลิงก์แล้ว",
+    "savedMsg": "บันทึกแล้ว",
+    "snapshotDefaultFmt": "ตะกร้า #{n}",
+    "bestBadge": "ถูกสุด",
+    "loadBtn": "โหลด",
+    "deleteBtn": "ลบ",
+    "clearedMsg": "ล้างแล้ว",
+    "removedLayerMsg": "ลบส่วนลดแล้ว",
+    "clearedSavedMsg": "ล้างรายการแล้ว",
+    "presetLoadedMsg": "โหลดตัวอย่างแล้ว",
+    "importedMsg": "กู้คืนแล้ว",
+    "importFailedMsg": "JSON ไม่ถูกต้อง",
+    "exportedMsg": "ดาวน์โหลด JSON แล้ว",
+    "orderAppliedMsg": "ใช้ลำดับที่ดีกว่าแล้ว",
+    "moveUp": "ขึ้น",
+    "moveDown": "ลง",
+    "removeLayer": "ลบ",
+    "toggleLayer": "เปิด/ปิด",
+    "pctLabel": "% ส่วนลด",
+    "fixedValLabel": "จำนวนเงิน"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure stacked-discount calculation engine (zero DOM / network dependencies).
+const DiscountEngine = (() => {
+  const VALID_TYPES = ['percent', 'threshold', 'fixed', 'gift'];
+  const VALID_TAX = ['included', 'excluded', 'none'];
+  const VALID_BASIS = ['current', 'original'];
+  const VALID_CURRENCIES = ['$', 'NT$', '¥', '€', '£', '₩', 'HK$', 'S$', '฿', '₫', '₹', 'Rp'];
+  const VALID_ROUNDING = ['auto', '0', '2'];
+  const EPS = 1e-7;
+
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const num = (v, fallback = 0) => {
+    const n = typeof v === 'number' ? v : Number(String(v ?? '').replaceAll(',', '').trim());
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const round6 = n => Math.round((Number.isFinite(n) ? n : 0) * 1e6) / 1e6;
+
+  function makeId(prefix = 'l') {
+    return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+  }
+
+  function sanitizeLayer(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const type = VALID_TYPES.includes(raw.type) ? raw.type : 'percent';
+    const layer = {
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 40) : makeId(),
+      type,
+      enabled: raw.enabled !== false,
+      label: typeof raw.label === 'string' ? raw.label.slice(0, 60) : '',
+      value: clamp(num(raw.value, type === 'percent' ? 10 : 100), 0, type === 'percent' ? 100 : 1e9),
+      threshold: clamp(num(raw.threshold, type === 'percent' || type === 'fixed' ? 0 : 1000), 0, 1e9),
+      cap: clamp(num(raw.cap, 0), 0, 1e9),
+      repeat: Boolean(raw.repeat),
+      includeValue: Boolean(raw.includeValue)
+    };
+    return layer;
+  }
+
+  function localeDefaults(lang) {
+    if (lang === 'zh-TW') return { currency: 'NT$', rounding: '0', taxMode: 'included', taxRate: 5 };
+    if (lang === 'ja') return { currency: '¥', rounding: '0', taxMode: 'included', taxRate: 10 };
+    if (lang === 'ko') return { currency: '₩', rounding: '0', taxMode: 'included', taxRate: 10 };
+    if (lang === 'zh-CN') return { currency: '¥', rounding: '2', taxMode: 'included', taxRate: 0 };
+    if (['de', 'fr', 'it', 'es', 'pt'].includes(lang)) {
+      return { currency: '€', rounding: '2', taxMode: 'included', taxRate: 20 };
+    }
+    return { currency: '$', rounding: '2', taxMode: 'excluded', taxRate: 8 };
+  }
+
+  function presetState(kind, lang = 'en') {
+    const d = localeDefaults(lang);
+    const isTW = lang === 'zh-TW' || lang === 'zh-CN';
+    if (kind === 'mega') {
+      return {
+        subtotal: 2800,
+        taxMode: d.taxMode,
+        taxRate: d.taxRate,
+        thresholdBasis: 'original',
+        currency: d.currency,
+        rounding: d.rounding,
+        layers: [
+          { id: makeId(), type: 'threshold', enabled: true, label: isTW ? '滿千折百' : '', threshold: 1000, value: 100, cap: 0, repeat: true, includeValue: false },
+          { id: makeId(), type: 'percent', enabled: true, label: isTW ? '全館折扣' : '', value: 15, threshold: 0, cap: 0, repeat: false, includeValue: false },
+          { id: makeId(), type: 'fixed', enabled: true, label: isTW ? '回饋券' : '', value: 150, threshold: 2000, cap: 0, repeat: false, includeValue: false },
+          { id: makeId(), type: 'gift', enabled: true, label: isTW ? '贈品旅行組' : '', threshold: 3000, value: 300, cap: 0, repeat: false, includeValue: false }
+        ]
+      };
+    }
+    if (kind === 'taxfree') {
+      return {
+        subtotal: 12000,
+        taxMode: 'included',
+        taxRate: 10,
+        thresholdBasis: 'original',
+        currency: lang === 'en' ? '¥' : d.currency,
+        rounding: '0',
+        layers: [
+          { id: makeId(), type: 'percent', enabled: true, label: isTW ? '免稅折抵' : 'Tax-free', value: 9.09, threshold: 5000, cap: 0, repeat: false, includeValue: false },
+          { id: makeId(), type: 'percent', enabled: true, label: isTW ? '藥妝優惠券' : 'Store coupon', value: 5, threshold: 10000, cap: 0, repeat: false, includeValue: false }
+        ]
+      };
+    }
+    // Default: Department store stack (clearly shows order difference & top-up gap!)
+    return {
+      subtotal: 1280,
+      taxMode: d.taxMode,
+      taxRate: d.taxRate,
+      thresholdBasis: 'current',
+      currency: d.currency,
+      rounding: d.rounding,
+      layers: [
+        { id: makeId(), type: 'threshold', enabled: true, label: isTW ? '滿千折百' : '', threshold: 1000, value: 100, cap: 0, repeat: true, includeValue: false },
+        { id: makeId(), type: 'percent', enabled: true, label: isTW ? '會員折扣' : '', value: 15, threshold: 0, cap: 0, repeat: false, includeValue: false },
+        { id: makeId(), type: 'gift', enabled: true, label: isTW ? '滿額贈禮' : '', threshold: 1500, value: 200, cap: 0, repeat: false, includeValue: false }
+      ]
+    };
+  }
+
+  function sanitizeState(raw, fallbackLang = 'en') {
+    const base = presetState('dept', fallbackLang);
+    if (!raw || typeof raw !== 'object') return base;
+    const layers = Array.isArray(raw.layers)
+      ? raw.layers.map(sanitizeLayer).filter(Boolean).slice(0, 20)
+      : base.layers;
+    return {
+      subtotal: clamp(num(raw.subtotal, base.subtotal), 0, 1e10),
+      taxMode: VALID_TAX.includes(raw.taxMode) ? raw.taxMode : base.taxMode,
+      taxRate: clamp(num(raw.taxRate, base.taxRate), 0, 100),
+      thresholdBasis: VALID_BASIS.includes(raw.thresholdBasis) ? raw.thresholdBasis : base.thresholdBasis,
+      currency: VALID_CURRENCIES.includes(raw.currency) ? raw.currency : base.currency,
+      rounding: VALID_ROUNDING.includes(raw.rounding) ? raw.rounding : base.rounding,
+      layers
+    };
+  }
+
+  function evaluateSequence(subtotal, layers, thresholdBasis) {
+    const basePrice = Math.max(0, round6(num(subtotal, 0)));
+    let running = basePrice;
+    const steps = [];
+    const opportunities = [];
+    let giftValueIncluded = 0;
+    let giftValueTotal = 0;
+    let giftsUnlocked = 0;
+
+    for (const raw of layers) {
+      const layer = raw;
+      const before = running;
+      const basisVal = thresholdBasis === 'original' ? basePrice : running;
+
+      if (!layer.enabled) {
+        steps.push({ id: layer.id, type: layer.type, label: layer.label, status: 'disabled', before, delta: 0, after: running, needed: 0, times: 0, capped: false, giftValue: layer.value });
+        continue;
+      }
+
+      if (layer.type === 'percent') {
+        const minSpend = Math.max(0, num(layer.threshold, 0));
+        if (minSpend > 0 && basisVal + EPS < minSpend) {
+          const needed = round6(minSpend - basisVal);
+          const pct = clamp(num(layer.value, 0), 0, 100) / 100;
+          const projected = round6(Math.min(running + needed, layer.cap > 0 ? Math.min(layer.cap, (running + needed) * pct) : (running + needed) * pct));
+          steps.push({ id: layer.id, type: 'percent', label: layer.label, status: 'unmet', before, delta: 0, after: running, needed, minSpend, potentialSave: projected, times: 0, capped: false });
+          opportunities.push({ id: layer.id, type: 'percent', label: layer.label, needed, threshold: minSpend, potentialSave: projected, isGift: false, isRepeatNext: false });
+          continue;
+        }
+        const pct = clamp(num(layer.value, 0), 0, 100) / 100;
+        const rawSave = running * pct;
+        const capped = layer.cap > 0 && rawSave > layer.cap + EPS;
+        const saved = round6(Math.min(running, capped ? layer.cap : rawSave));
+        running = round6(Math.max(0, running - saved));
+        steps.push({ id: layer.id, type: 'percent', label: layer.label, status: 'applied', before, delta: -saved, after: running, needed: 0, times: 1, capped, value: layer.value });
+      } else if (layer.type === 'threshold') {
+        const th = Math.max(0, num(layer.threshold, 0));
+        const off = Math.max(0, num(layer.value, 0));
+        if (th <= 0) {
+          steps.push({ id: layer.id, type: 'threshold', label: layer.label, status: 'unmet', before, delta: 0, after: running, needed: 0, times: 0, capped: false });
+          continue;
+        }
+        if (basisVal + EPS < th) {
+          const needed = round6(th - basisVal);
+          const pot = round6(layer.cap > 0 ? Math.min(off, layer.cap) : off);
+          steps.push({ id: layer.id, type: 'threshold', label: layer.label, status: 'unmet', before, delta: 0, after: running, needed, threshold: th, potentialSave: pot, times: 0, capped: false });
+          opportunities.push({ id: layer.id, type: 'threshold', label: layer.label, needed, threshold: th, potentialSave: pot, isGift: false, isRepeatNext: false });
+          continue;
+        }
+        const times = layer.repeat ? Math.floor((basisVal + EPS) / th) : 1;
+        const rawSave = times * off;
+        const capped = layer.cap > 0 && rawSave > layer.cap + EPS;
+        const saved = round6(Math.min(running, capped ? layer.cap : rawSave));
+        running = round6(Math.max(0, running - saved));
+        steps.push({ id: layer.id, type: 'threshold', label: layer.label, status: 'applied', before, delta: -saved, after: running, needed: 0, times, capped, threshold: th, value: off });
+        if (layer.repeat && !capped && off > 0) {
+          const nextTarget = round6((times + 1) * th);
+          const needed = round6(nextTarget - basisVal);
+          const remainingCap = layer.cap > 0 ? Math.max(0, round6(layer.cap - rawSave)) : off;
+          const nextSave = round6(Math.min(off, remainingCap));
+          if (needed > EPS && nextSave > EPS) {
+            opportunities.push({ id: layer.id, type: 'threshold', label: layer.label, needed, threshold: nextTarget, potentialSave: nextSave, isGift: false, isRepeatNext: true });
+          }
+        }
+      } else if (layer.type === 'fixed') {
+        const minSpend = Math.max(0, num(layer.threshold, 0));
+        const off = Math.max(0, num(layer.value, 0));
+        if (minSpend > 0 && basisVal + EPS < minSpend) {
+          const needed = round6(minSpend - basisVal);
+          steps.push({ id: layer.id, type: 'fixed', label: layer.label, status: 'unmet', before, delta: 0, after: running, needed, minSpend, potentialSave: off, times: 0, capped: false });
+          opportunities.push({ id: layer.id, type: 'fixed', label: layer.label, needed, threshold: minSpend, potentialSave: off, isGift: false, isRepeatNext: false });
+          continue;
+        }
+        const saved = round6(Math.min(running, off));
+        running = round6(Math.max(0, running - saved));
+        steps.push({ id: layer.id, type: 'fixed', label: layer.label, status: 'applied', before, delta: -saved, after: running, needed: 0, times: 1, capped: false, value: off });
+      } else if (layer.type === 'gift') {
+        const th = Math.max(0, num(layer.threshold, 0));
+        const gv = Math.max(0, num(layer.value, 0));
+        if (th > 0 && basisVal + EPS < th) {
+          const needed = round6(th - basisVal);
+          steps.push({ id: layer.id, type: 'gift', label: layer.label, status: 'unmet', before, delta: 0, after: running, needed, threshold: th, giftValue: gv, includeValue: layer.includeValue });
+          opportunities.push({ id: layer.id, type: 'gift', label: layer.label, needed, threshold: th, potentialSave: gv, isGift: true, isRepeatNext: false });
+          continue;
+        }
+        giftsUnlocked++;
+        giftValueTotal = round6(giftValueTotal + gv);
+        if (layer.includeValue) giftValueIncluded = round6(giftValueIncluded + gv);
+        steps.push({ id: layer.id, type: 'gift', label: layer.label, status: 'applied', before, delta: 0, after: running, needed: 0, unlocked: true, giftValue: gv, includeValue: layer.includeValue });
+      }
+    }
+
+    opportunities.sort((a, b) => a.needed - b.needed);
+    return { basePrice, discountedBase: running, steps, opportunities, giftValueIncluded, giftValueTotal, giftsUnlocked };
+  }
+
+  function permute(items) {
+    if (items.length <= 1) return [items];
+    const out = [];
+    for (let i = 0; i < items.length; i++) {
+      const rest = items.slice(0, i).concat(items.slice(i + 1));
+      for (const p of permute(rest)) out.push([items[i], ...p]);
+    }
+    return out;
+  }
+
+  function findBestOrder(subtotal, layers, thresholdBasis) {
+    const activeIndices = [];
+    for (let i = 0; i < layers.length; i++) {
+      if (layers[i].enabled && layers[i].type !== 'gift') activeIndices.push(i);
+    }
+    if (activeIndices.length < 2) return null;
+
+    const currentEval = evaluateSequence(subtotal, layers, thresholdBasis);
+    let bestBase = currentEval.discountedBase;
+    let bestOrder = null;
+
+    const activeLayers = activeIndices.map(i => layers[i]);
+    const otherLayers = layers.filter((_, i) => !activeIndices.includes(i));
+    const candidates = activeLayers.length <= 6
+      ? permute(activeLayers)
+      : [[...activeLayers].reverse()];
+
+    for (const perm of candidates) {
+      const candidate = perm.concat(otherLayers);
+      const res = evaluateSequence(subtotal, candidate, thresholdBasis);
+      if (res.discountedBase + EPS < bestBase) {
+        bestBase = res.discountedBase;
+        bestOrder = perm.concat(otherLayers).map(l => l.id);
+      }
+    }
+    if (!bestOrder) return null;
+    return {
+      orderIds: bestOrder,
+      baseDelta: round6(currentEval.discountedBase - bestBase),
+      bestDiscountedBase: bestBase
+    };
+  }
+
+  function computeStack(state) {
+    const basePrice = Math.max(0, round6(num(state.subtotal, 0)));
+    const taxMode = VALID_TAX.includes(state.taxMode) ? state.taxMode : 'none';
+    const taxRate = clamp(num(state.taxRate, 0), 0, 100) / 100;
+    const basis = VALID_BASIS.includes(state.thresholdBasis) ? state.thresholdBasis : 'current';
+    const layers = Array.isArray(state.layers) ? state.layers : [];
+
+    const seq = evaluateSequence(basePrice, layers, basis);
+    let originalTotal = basePrice;
+    let originalPreTax = basePrice;
+    let originalTax = 0;
+    let finalPay = seq.discountedBase;
+    let finalPreTax = seq.discountedBase;
+    let finalTax = 0;
+
+    if (taxMode === 'included') {
+      originalTotal = basePrice;
+      originalPreTax = round6(basePrice / (1 + taxRate));
+      originalTax = round6(basePrice - originalPreTax);
+      finalPay = seq.discountedBase;
+      finalPreTax = round6(seq.discountedBase / (1 + taxRate));
+      finalTax = round6(seq.discountedBase - finalPreTax);
+    } else if (taxMode === 'excluded') {
+      originalPreTax = basePrice;
+      originalTax = round6(basePrice * taxRate);
+      originalTotal = round6(basePrice + originalTax);
+      finalPreTax = seq.discountedBase;
+      finalTax = round6(seq.discountedBase * taxRate);
+      finalPay = round6(seq.discountedBase + finalTax);
+    }
+
+    const cashSaved = round6(Math.max(0, originalTotal - finalPay));
+    const effectiveSaved = round6(Math.min(originalTotal, cashSaved + seq.giftValueIncluded));
+    const cashSavedRatio = originalTotal > EPS ? clamp(cashSaved / originalTotal, 0, 1) : 0;
+    const effectiveSavedRatio = originalTotal > EPS ? clamp(effectiveSaved / originalTotal, 0, 1) : 0;
+    const payFraction = round6(1 - effectiveSavedRatio);
+
+    const best = findBestOrder(basePrice, layers, basis);
+    let bestOrder = null;
+    if (best) {
+      const multiplier = taxMode === 'excluded' ? 1 + taxRate : 1;
+      const savingsGain = round6(best.baseDelta * multiplier);
+      const minMeaningful = state.rounding === '0' ? 0.5 : 0.01;
+      if (savingsGain >= minMeaningful) {
+        bestOrder = { orderIds: best.orderIds, savingsGain };
+      }
+    }
+
+    return {
+      basePrice,
+      taxMode,
+      taxRatePercent: num(state.taxRate, 0),
+      originalTotal,
+      originalPreTax,
+      originalTax,
+      finalPay,
+      finalPreTax,
+      finalTax,
+      cashSaved,
+      giftValueIncluded: seq.giftValueIncluded,
+      giftValueTotal: seq.giftValueTotal,
+      giftsUnlocked: seq.giftsUnlocked,
+      effectiveSaved,
+      cashSavedRatio,
+      effectiveSavedRatio,
+      payFraction,
+      steps: seq.steps,
+      opportunities: seq.opportunities,
+      bestOrder
+    };
+  }
+
+  function formatMoney(amount, currency = '$', rounding = 'auto') {
+    const val = Number.isFinite(amount) ? amount : 0;
+    const neg = val < -EPS;
+    const abs = Math.abs(val);
+    let decimals = 2;
+    if (rounding === '0') decimals = 0;
+    else if (rounding === '2') decimals = 2;
+    else decimals = Math.abs(abs - Math.round(abs)) < 0.005 ? 0 : 2;
+    const factor = 10 ** decimals;
+    const rounded = Math.round(abs * factor) / factor;
+    const formatted = rounded.toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    });
+    return (neg ? '−' : '') + currency + formatted;
+  }
+
+  function encodeShareState(state) {
+    const compact = {
+      s: state.subtotal,
+      tm: state.taxMode,
+      tr: state.taxRate,
+      b: state.thresholdBasis,
+      c: state.currency,
+      r: state.rounding,
+      l: state.layers.map(x => ({
+        t: x.type, e: x.enabled ? 1 : 0, n: x.label,
+        v: x.value, th: x.threshold, cp: x.cap,
+        rp: x.repeat ? 1 : 0, iv: x.includeValue ? 1 : 0
+      }))
+    };
+    const json = JSON.stringify(compact);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (const byte of bytes) bin += String.fromCharCode(byte);
+    return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  }
+
+  function decodeShareState(encoded, fallbackLang = 'en') {
+    if (!encoded || encoded.length > 6000 || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+    try {
+      const b64 = encoded.replaceAll('-', '+').replaceAll('_', '/');
+      const bin = atob(b64);
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      if (!data || typeof data !== 'object') return null;
+      return sanitizeState({
+        subtotal: data.s,
+        taxMode: data.tm,
+        taxRate: data.tr,
+        thresholdBasis: data.b,
+        currency: data.c,
+        rounding: data.r,
+        layers: Array.isArray(data.l) ? data.l.map(x => ({
+          type: x?.t, enabled: x?.e !== 0, label: x?.n,
+          value: x?.v, threshold: x?.th, cap: x?.cp,
+          repeat: x?.rp === 1, includeValue: x?.iv === 1
+        })) : undefined
+      }, fallbackLang);
+    } catch {
+      return null;
+    }
+  }
+
+  return {
+    VALID_TYPES, VALID_TAX, VALID_BASIS, VALID_CURRENCIES, VALID_ROUNDING,
+    makeId, localeDefaults, presetState, sanitizeLayer, sanitizeState,
+    computeStack, formatMoney, encodeShareState, decodeShareState
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = DiscountEngine;
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'discount-stack.language';
+const stateStorageKey = 'discount-stack.state';
+const savedStorageKey = 'discount-stack.saved';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+let toastTimer = 0;
+let undoTimer = 0;
+let undoPayload = null;
+let activePreset = 'dept';
+let count = 0; // Guard hook for site.js canApplyUpdate()
+
+function showToast(message, durationMs = 1800) {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toast.textContent = String(message ?? '');
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+function tDict() {
+  return messages[currentLang()] || messages.en;
+}
+function safeParse(str, fallback = null) {
+  try { return JSON.parse(str); } catch { return fallback; }
+}
+function fmt(template, vars) {
+  return String(template || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+}
+function escapeDisplayMoney(n) {
+  return DiscountEngine.formatMoney(n, state.currency, state.rounding);
+}
+
+// Version display keeps version.js strictly 'v001' while showing Beta status in header.
+el('version').textContent = RELEASE + ' · Beta';
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function loadSavedList() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(savedStorageKey) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(item => item && typeof item === 'object' && item.state)
+      .slice(0, 20)
+      .map((item, idx) => ({
+        id: typeof item.id === 'string' && item.id ? item.id.slice(0, 40) : DiscountEngine.makeId('s' + idx),
+        name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 60) : '#' + (idx + 1),
+        state: DiscountEngine.sanitizeState(item.state, currentLang()),
+        createdAt: typeof item.createdAt === 'string' ? item.createdAt : ''
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function loadInitialState() {
+  const hash = location.hash || '';
+  if (hash.startsWith('#s=')) {
+    const decoded = DiscountEngine.decodeShareState(hash.slice(3), currentLang());
+    if (decoded) {
+      activePreset = '';
+      return decoded;
+    }
+  }
+  try {
+    const raw = localStorage.getItem(stateStorageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        activePreset = '';
+        return DiscountEngine.sanitizeState(parsed, currentLang());
+      }
+    }
+  } catch {}
+  return DiscountEngine.presetState('dept', currentLang());
+}
+
+let state = loadInitialState();
+let savedList = loadSavedList();
+let lastResult = DiscountEngine.computeStack(state);
+
+function persistState() {
+  try { localStorage.setItem(stateStorageKey, JSON.stringify(state)); } catch {}
+}
+function persistSaved() {
+  try { localStorage.setItem(savedStorageKey, JSON.stringify(savedList)); } catch {}
+}
+
+function formatEffectiveLabel(res, t) {
+  const lang = currentLang();
+  if (res.originalTotal <= 0 || res.effectiveSavedRatio <= 0.0005) return t.noDiscount;
+  const pct = (res.effectiveSavedRatio * 100).toFixed(1).replace(/\.0$/, '');
+  if (lang === 'zh-TW' || lang === 'zh-CN') {
+    const zheRaw = (1 - res.effectiveSavedRatio) * 10;
+    const zhe = zheRaw <= 0.01 ? '0' : (Math.abs(zheRaw - Math.round(zheRaw)) < 0.04 ? String(Math.round(zheRaw)) : zheRaw.toFixed(1));
+    return fmt(t.offFmt, { zhe, pct });
+  }
+  return fmt(t.offFmt, { pct });
+}
+
+function formatPercentZhe(pctOff) {
+  const rem = Math.max(0, 100 - pctOff);
+  if (rem <= 0) return '0 折';
+  const zhe10 = rem / 10;
+  return (Math.abs(zhe10 - Math.round(zhe10)) < 0.01 ? String(Math.round(zhe10)) : zhe10.toFixed(1).replace(/\.0$/, '')) + ' 折';
+}
+
+function showUndo(message, restoreFn) {
+  clearTimeout(undoTimer);
+  undoPayload = restoreFn;
+  el('undoText').textContent = message;
+  el('undoBar').hidden = false;
+  undoTimer = setTimeout(() => {
+    el('undoBar').hidden = true;
+    undoPayload = null;
+  }, 6000);
+}
+
+el('undoAction').onclick = () => {
+  if (!undoPayload) return;
+  const fn = undoPayload;
+  undoPayload = null;
+  clearTimeout(undoTimer);
+  el('undoBar').hidden = true;
+  fn();
+};
+
+function makeEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function layerTypeName(type, t) {
+  if (type === 'percent') return t.typePercent;
+  if (type === 'threshold') return t.typeThreshold;
+  if (type === 'fixed') return t.typeFixed;
+  return t.typeGift;
+}
+
+function stepLabelText(step, layer, t) {
+  if (layer.label && layer.label.trim()) return layer.label.trim();
+  if (step.type === 'percent') return fmt(t.offFmt, { pct: layer.value, zhe: formatPercentZhe(layer.value).replace(' 折', '') }).replace('（）', '');
+  if (step.type === 'threshold') {
+    const base = `${t.spendLabel} ${escapeDisplayMoney(layer.threshold)} ${t.saveLabel} ${escapeDisplayMoney(layer.value)}`;
+    return layer.repeat ? `${base} (${t.repeatLabel})` : base;
+  }
+  if (step.type === 'fixed') return `${t.typeFixed} ${escapeDisplayMoney(layer.value)}`;
+  return `${t.typeGift} (${escapeDisplayMoney(layer.threshold)})`;
+}
+
+function renderImpactTag(node, step, t) {
+  if (!step) return;
+  node.className = 'impact-tag';
+  if (step.status === 'disabled') {
+    node.classList.add('impact-off');
+    node.textContent = t.skippedLabel;
+  } else if (step.status === 'unmet') {
+    node.classList.add('impact-warn');
+    node.textContent = fmt(t.needMoreFmt, { amt: escapeDisplayMoney(step.needed) });
+  } else if (step.type === 'gift') {
+    node.classList.add('impact-gift');
+    node.textContent = t.unlockedLabel;
+  } else {
+    node.classList.add('impact-save');
+    let text = '−' + escapeDisplayMoney(Math.abs(step.delta));
+    if (step.times > 1) text += ' ' + fmt(t.timesFmt, { n: step.times });
+    if (step.capped) text += ' · ' + t.cappedTag;
+    node.textContent = text;
+  }
+}
+
+function renderResult() {
+  const t = tDict();
+  const res = DiscountEngine.computeStack(state);
+  lastResult = res;
+
+  el('finalPay').textContent = escapeDisplayMoney(res.finalPay);
+  el('effectiveBadge').textContent = formatEffectiveLabel(res, t);
+  el('youSave').textContent = res.cashSaved > 0 ? '−' + escapeDisplayMoney(res.cashSaved) : escapeDisplayMoney(0);
+  el('originalTotal').textContent = escapeDisplayMoney(res.originalTotal);
+  el('taxAmount').textContent = escapeDisplayMoney(res.finalTax);
+
+  const totalBar = Math.max(res.originalTotal, 0.0001);
+  const payNetPct = Math.max(0, Math.min(100, (res.finalPreTax / totalBar) * 100));
+  const savePct = Math.max(0, Math.min(100 - payNetPct, (res.cashSaved / totalBar) * 100));
+  const taxPct = Math.max(0, Math.min(100 - payNetPct - savePct, (res.finalTax / totalBar) * 100));
+  el('barPay').style.width = res.originalTotal > 0 ? payNetPct + '%' : '0%';
+  el('barSave').style.width = res.originalTotal > 0 ? savePct + '%' : '0%';
+  el('barTax').style.width = res.originalTotal > 0 ? taxPct + '%' : '0%';
+  el('legendTaxWrap').hidden = res.taxMode === 'none';
+
+  const giftNote = el('giftIncludedNote');
+  if (res.giftValueIncluded > 0) {
+    giftNote.hidden = false;
+    giftNote.textContent = fmt(t.giftIncludedFmt, { val: escapeDisplayMoney(res.giftValueIncluded) });
+  } else {
+    giftNote.hidden = true;
+  }
+
+  const banner = el('bestOrderBanner');
+  if (res.bestOrder) {
+    banner.hidden = false;
+    el('bestOrderText').textContent = fmt(t.betterOrderFmt, { gain: escapeDisplayMoney(res.bestOrder.savingsGain) });
+  } else {
+    banner.hidden = true;
+  }
+
+  // Update breakdown ledger
+  const list = el('breakdownList');
+  list.replaceChildren();
+  const addRow = (left, right, cls = '') => {
+    const li = makeEl('li', 'ledger-row' + (cls ? ' ' + cls : ''));
+    li.append(makeEl('span', '', left), makeEl('span', '', right));
+    list.append(li);
+  };
+  addRow(res.taxMode === 'excluded' ? t.stepPreTax : t.stepStart, escapeDisplayMoney(res.basePrice));
+  for (let i = 0; i < state.layers.length; i++) {
+    const layer = state.layers[i];
+    const step = res.steps[i];
+    const title = `${i + 1}. ${stepLabelText(step, layer, t)}`;
+    if (step.status === 'disabled') addRow(title, t.skippedLabel, 'is-muted');
+    else if (step.status === 'unmet') addRow(title, fmt(t.needMoreFmt, { amt: escapeDisplayMoney(step.needed) }), 'is-muted');
+    else if (step.type === 'gift') addRow(title, t.unlockedLabel + (step.giftValue > 0 ? ` (${escapeDisplayMoney(step.giftValue)})` : ''), '');
+    else addRow(title, '−' + escapeDisplayMoney(Math.abs(step.delta)), 'is-save');
+  }
+  if (res.taxMode === 'excluded') {
+    addRow(fmt(t.stepTaxAdd, { rate: res.taxRatePercent }), '+' + escapeDisplayMoney(res.finalTax));
+  } else if (res.taxMode === 'included' && res.taxRatePercent > 0) {
+    addRow(fmt(t.stepTaxIncl, { rate: res.taxRatePercent }), escapeDisplayMoney(res.finalTax), 'is-muted');
+  }
+  addRow(t.stepFinal, escapeDisplayMoney(res.finalPay), 'is-final');
+
+  // Update each layer card's status pill & zhe hint without destroying focused inputs
+  const layerCards = el('layersList').children;
+  for (let i = 0; i < state.layers.length && i < layerCards.length; i++) {
+    const card = layerCards[i];
+    const step = res.steps[i];
+    card.classList.toggle('is-disabled', step.status === 'disabled');
+    card.classList.toggle('is-unmet', step.status === 'unmet');
+    const impact = card.querySelector('.impact-tag');
+    if (impact) renderImpactTag(impact, step, t);
+    const zheEl = card.querySelector('.zhe-hint');
+    if (zheEl && state.layers[i].type === 'percent') {
+      zheEl.textContent = '= ' + formatPercentZhe(state.layers[i].value);
+    }
+  }
+
+  // Update threshold radar
+  renderRadar(res, t);
+  // Update saved list highlights in case currency/rounding changed
+  renderSaved();
+}
+
+function renderRadar(res, t) {
+  const container = el('radarList');
+  container.replaceChildren();
+  if (!res.opportunities.length) {
+    container.append(makeEl('div', 'radar-ok', t.radarAllReached));
+    return;
+  }
+  for (const op of res.opportunities.slice(0, 5)) {
+    const item = makeEl('div', 'radar-item');
+    const head = makeEl('div', 'radar-head');
+    const titlePrefix = op.isRepeatNext ? `${t.radarNextTier} · ` : '';
+    const titleText = op.label ? `${titlePrefix}${op.label}` : `${titlePrefix}${layerTypeName(op.type, t)}`;
+    const targetAmt = op.threshold;
+    const progressPct = targetAmt > 0 ? Math.max(4, Math.min(100, ((targetAmt - op.needed) / targetAmt) * 100)) : 0;
+
+    head.append(makeEl('span', '', titleText));
+    head.append(makeEl('span', 'radar-meta', fmt(t.radarAddFmt, { amt: undefined, need: escapeDisplayMoney(op.needed) })));
+    item.append(head);
+
+    const bar = makeEl('div', 'radar-bar');
+    const fill = makeEl('div', 'radar-fill' + (op.isGift ? ' gift' : ''));
+    fill.style.width = progressPct + '%';
+    bar.append(fill);
+    item.append(bar);
+
+    const desc = op.isGift
+      ? fmt(t.radarUnlockGiftFmt, { save: escapeDisplayMoney(op.potentialSave) })
+      : fmt(t.radarUnlockSaveFmt, { save: escapeDisplayMoney(op.potentialSave) });
+    const metaRow = makeEl('div', 'radar-meta');
+    if (!op.isGift && op.potentialSave > 0) {
+      const net = op.needed - op.potentialSave;
+      metaRow.textContent = net <= 0
+        ? `${desc} · ${t.radarFreeOrBetter}`
+        : `${desc} · ${fmt(t.radarNetCostFmt, { net: escapeDisplayMoney(net) })}`;
+    } else {
+      metaRow.textContent = desc;
+    }
+    item.append(metaRow);
+    container.append(item);
+  }
+}
+
+function renderLayers() {
+  const t = tDict();
+  const lang = currentLang();
+  const isChinese = lang === 'zh-TW' || lang === 'zh-CN';
+  const container = el('layersList');
+  container.replaceChildren();
+  el('emptyLayers').hidden = state.layers.length > 0;
+
+  state.layers.forEach((layer, idx) => {
+    const card = makeEl('div', 'layer-card');
+    card.dataset.type = layer.type;
+
+    const top = makeEl('div', 'layer-top');
+    const left = makeEl('div', 'layer-left');
+
+    const numBadge = makeEl('span', 'step-num', String(idx + 1));
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.className = 'toggle-check';
+    chk.checked = layer.enabled;
+    chk.setAttribute('aria-label', t.toggleLayer);
+    chk.onchange = () => {
+      layer.enabled = chk.checked;
+      activePreset = '';
+      syncPresetButtons();
+      persistState();
+      renderResult();
+    };
+
+    const badge = makeEl('span', 'type-badge', layerTypeName(layer.type, t));
+
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'layer-label-input';
+    labelInput.maxLength = 60;
+    labelInput.value = layer.label;
+    labelInput.placeholder = layer.type === 'gift' ? t.giftNamePlaceholder : t.layerLabelPlaceholder;
+    labelInput.setAttribute('aria-label', layer.type === 'gift' ? t.giftNamePlaceholder : t.layerLabelPlaceholder);
+    labelInput.oninput = () => {
+      layer.label = labelInput.value;
+      persistState();
+      renderResult();
+    };
+
+    left.append(numBadge, chk, badge, labelInput);
+
+    const controls = makeEl('div', 'layer-controls');
+    const impact = makeEl('span', 'impact-tag');
+
+    const upBtn = makeEl('button', 'mini-icon-btn', '↑');
+    upBtn.type = 'button';
+    upBtn.disabled = idx === 0;
+    upBtn.setAttribute('aria-label', t.moveUp);
+    upBtn.onclick = () => moveLayer(idx, idx - 1);
+
+    const downBtn = makeEl('button', 'mini-icon-btn', '↓');
+    downBtn.type = 'button';
+    downBtn.disabled = idx === state.layers.length - 1;
+    downBtn.setAttribute('aria-label', t.moveDown);
+    downBtn.onclick = () => moveLayer(idx, idx + 1);
+
+    const delBtn = makeEl('button', 'mini-icon-btn del', '×');
+    delBtn.type = 'button';
+    delBtn.setAttribute('aria-label', t.removeLayer);
+    delBtn.onclick = () => {
+      const removed = layer;
+      const prevIdx = idx;
+      state.layers.splice(idx, 1);
+      activePreset = '';
+      syncPresetButtons();
+      persistState();
+      renderLayers();
+      renderResult();
+      showUndo(t.removedLayerMsg, () => {
+        state.layers.splice(prevIdx, 0, removed);
+        persistState();
+        renderLayers();
+        renderResult();
+      });
+    };
+
+    controls.append(impact, upBtn, downBtn, delBtn);
+    top.append(left, controls);
+
+    const fields = makeEl('div', 'layer-fields');
+    const makeNumField = (labelText, value, opts, onVal) => {
+      const wrap = makeEl('label', 'inline-field');
+      wrap.append(makeEl('span', '', labelText));
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.inputMode = 'decimal';
+      inp.min = '0';
+      if (opts.max !== undefined) inp.max = String(opts.max);
+      inp.step = opts.step || 'any';
+      inp.value = value === 0 && opts.blankZero ? '' : String(value);
+      inp.placeholder = opts.placeholder || '0';
+      inp.dir = 'ltr';
+      inp.oninput = () => {
+        const parsed = Number(inp.value);
+        onVal(Number.isFinite(parsed) && parsed >= 0 ? Math.min(parsed, opts.max ?? 1e9) : 0);
+        activePreset = '';
+        syncPresetButtons();
+        persistState();
+        renderResult();
+      };
+      wrap.append(inp);
+      if (opts.suffix) wrap.append(makeEl('span', '', opts.suffix));
+      return { wrap, inp };
+    };
+
+    if (layer.type === 'percent') {
+      const pctField = makeNumField(t.pctLabel, layer.value, { max: 100, suffix: '%' }, v => { layer.value = v; });
+      fields.append(pctField.wrap);
+      if (isChinese) {
+        fields.append(makeEl('span', 'zhe-hint', '= ' + formatPercentZhe(layer.value)));
+      }
+      fields.append(makeNumField(t.minSpendLabel, layer.threshold, { blankZero: true }, v => { layer.threshold = v; }).wrap);
+      fields.append(makeNumField(t.capLabel, layer.cap, { blankZero: true }, v => { layer.cap = v; }).wrap);
+
+      const quickWrap = makeEl('div', 'quick-pct');
+      const presets = isChinese
+        ? [[5, '95折'], [10, '9折'], [15, '85折'], [20, '8折'], [25, '75折']]
+        : [[5, '5%'], [10, '10%'], [15, '15%'], [20, '20%'], [25, '25%']];
+      for (const [val, lbl] of presets) {
+        const qb = makeEl('button', 'tiny-chip', lbl);
+        qb.type = 'button';
+        qb.onclick = () => {
+          layer.value = val;
+          pctField.inp.value = String(val);
+          activePreset = '';
+          syncPresetButtons();
+          persistState();
+          renderResult();
+        };
+        quickWrap.append(qb);
+      }
+      fields.append(quickWrap);
+    } else if (layer.type === 'threshold') {
+      fields.append(makeNumField(t.spendLabel, layer.threshold, {}, v => { layer.threshold = v; }).wrap);
+      fields.append(makeNumField(t.saveLabel, layer.value, {}, v => { layer.value = v; }).wrap);
+      fields.append(makeNumField(t.capLabel, layer.cap, { blankZero: true }, v => { layer.cap = v; }).wrap);
+      const repWrap = makeEl('label', 'inline-field');
+      const repChk = document.createElement('input');
+      repChk.type = 'checkbox';
+      repChk.checked = layer.repeat;
+      repChk.onchange = () => {
+        layer.repeat = repChk.checked;
+        activePreset = '';
+        syncPresetButtons();
+        persistState();
+        renderResult();
+      };
+      repWrap.append(repChk, makeEl('span', '', t.repeatLabel));
+      fields.append(repWrap);
+    } else if (layer.type === 'fixed') {
+      fields.append(makeNumField(t.fixedValLabel, layer.value, {}, v => { layer.value = v; }).wrap);
+      fields.append(makeNumField(t.minSpendLabel, layer.threshold, { blankZero: true }, v => { layer.threshold = v; }).wrap);
+    } else if (layer.type === 'gift') {
+      fields.append(makeNumField(t.spendLabel, layer.threshold, {}, v => { layer.threshold = v; }).wrap);
+      fields.append(makeNumField(t.giftValLabel, layer.value, { blankZero: true }, v => { layer.value = v; }).wrap);
+      const incWrap = makeEl('label', 'inline-field');
+      const incChk = document.createElement('input');
+      incChk.type = 'checkbox';
+      incChk.checked = layer.includeValue;
+      incChk.onchange = () => {
+        layer.includeValue = incChk.checked;
+        persistState();
+        renderResult();
+      };
+      incWrap.append(incChk, makeEl('span', '', t.includeGiftLabel));
+      fields.append(incWrap);
+    }
+
+    card.append(top, fields);
+    container.append(card);
+  });
+}
+
+function moveLayer(from, to) {
+  if (to < 0 || to >= state.layers.length || from === to) return;
+  const [item] = state.layers.splice(from, 1);
+  state.layers.splice(to, 0, item);
+  activePreset = '';
+  syncPresetButtons();
+  persistState();
+  renderLayers();
+  renderResult();
+}
+
+function addLayer(type) {
+  const defaults = {
+    percent: { value: 10, threshold: 0, cap: 0, repeat: false },
+    threshold: { value: 100, threshold: 1000, cap: 0, repeat: true },
+    fixed: { value: 100, threshold: 0, cap: 0, repeat: false },
+    gift: { value: 200, threshold: 1500, cap: 0, repeat: false }
+  }[type];
+  state.layers.push({
+    id: DiscountEngine.makeId(),
+    type,
+    enabled: true,
+    label: '',
+    includeValue: false,
+    ...defaults
+  });
+  activePreset = '';
+  syncPresetButtons();
+  persistState();
+  renderLayers();
+  renderResult();
+  el('layersList').lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderSaved() {
+  const t = tDict();
+  const container = el('savedList');
+  container.replaceChildren();
+  el('emptySaved').hidden = savedList.length > 0;
+  el('clearSaved').hidden = savedList.length === 0;
+  if (!savedList.length) return;
+
+  const computed = savedList.map(item => ({
+    item,
+    res: DiscountEngine.computeStack(item.state)
+  }));
+  const minPay = Math.min(...computed.map(c => c.res.finalPay));
+
+  for (const { item, res } of computed) {
+    const isBest = computed.length > 1 && Math.abs(res.finalPay - minPay) < 0.005;
+    const row = makeEl('div', 'saved-item' + (isBest ? ' is-best' : ''));
+    const info = makeEl('div', 'saved-info');
+    const title = makeEl('div', 'saved-title', item.name);
+    if (isBest) title.append(makeEl('span', 'best-badge', t.bestBadge));
+    const sub = makeEl('div', 'saved-sub', `${formatEffectiveLabel(res, t)} · ${t.youSave} ${DiscountEngine.formatMoney(res.cashSaved, item.state.currency, item.state.rounding)}`);
+    info.append(title, sub);
+
+    const right = makeEl('div', 'layer-controls');
+    right.append(makeEl('span', 'saved-price', DiscountEngine.formatMoney(res.finalPay, item.state.currency, item.state.rounding)));
+
+    const loadBtn = makeEl('button', 'pill-btn', t.loadBtn);
+    loadBtn.type = 'button';
+    loadBtn.onclick = () => {
+      const prev = JSON.stringify(state);
+      state = DiscountEngine.sanitizeState(safeParse(JSON.stringify(item.state), state), currentLang());
+      activePreset = '';
+      syncInputsFromState();
+      persistState();
+      renderLayers();
+      renderResult();
+      showUndo(item.name, () => {
+        const parsed = safeParse(prev);
+        if (parsed) state = DiscountEngine.sanitizeState(parsed, currentLang());
+        syncInputsFromState();
+        persistState();
+        renderLayers();
+        renderResult();
+      });
+    };
+
+    const rmBtn = makeEl('button', 'mini-icon-btn del', '×');
+    rmBtn.type = 'button';
+    rmBtn.setAttribute('aria-label', t.deleteBtn);
+    rmBtn.onclick = () => {
+      const prev = [...savedList];
+      savedList = savedList.filter(s => s.id !== item.id);
+      persistSaved();
+      renderSaved();
+      showUndo(t.deleteBtn, () => {
+        savedList = prev;
+        persistSaved();
+        renderSaved();
+      });
+    };
+
+    right.append(loadBtn, rmBtn);
+    row.append(info, right);
+    container.append(row);
+  }
+}
+
+function syncPresetButtons() {
+  el('presetDept').setAttribute('aria-pressed', String(activePreset === 'dept'));
+  el('presetMega').setAttribute('aria-pressed', String(activePreset === 'mega'));
+  el('presetTaxFree').setAttribute('aria-pressed', String(activePreset === 'taxfree'));
+}
+
+function syncInputsFromState() {
+  el('subtotalInput').value = state.subtotal > 0 ? String(state.subtotal) : '';
+  el('currencyPrefix').textContent = state.currency;
+  el('taxRateInput').value = String(state.taxRate);
+  el('taxRateWrap').hidden = state.taxMode === 'none';
+  el('taxIncludedBtn').setAttribute('aria-checked', String(state.taxMode === 'included'));
+  el('taxExcludedBtn').setAttribute('aria-checked', String(state.taxMode === 'excluded'));
+  el('taxNoneBtn').setAttribute('aria-checked', String(state.taxMode === 'none'));
+  el('thresholdBasis').value = state.thresholdBasis;
+  el('currencySelect').value = state.currency;
+  el('roundingSelect').value = state.rounding;
+  syncPresetButtons();
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+  el('appTitle').textContent = t.appTitle;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const val = t[node.dataset.text];
+    if (val !== undefined) node.textContent = val;
+  }
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'discount-stack', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  renderLayers();
+  renderResult();
+}
+
+// Copy helper that works on http/https and file://
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function buildSummaryText() {
+  const t = tDict();
+  const res = lastResult;
+  const lines = [
+    `${t.appTitle} — ${t.finalPay}: ${escapeDisplayMoney(res.finalPay)} (${formatEffectiveLabel(res, t)})`,
+    `${t.originalTotal}: ${escapeDisplayMoney(res.originalTotal)} | ${t.youSave}: ${escapeDisplayMoney(res.cashSaved)}`
+  ];
+  if (res.taxMode === 'excluded') lines.push(`${fmt(t.stepTaxAdd, { rate: res.taxRatePercent })}: +${escapeDisplayMoney(res.finalTax)}`);
+  else if (res.taxMode === 'included' && res.taxRatePercent > 0) lines.push(`${fmt(t.stepTaxIncl, { rate: res.taxRatePercent })}: ${escapeDisplayMoney(res.finalTax)}`);
+  for (let i = 0; i < state.layers.length; i++) {
+    const step = res.steps[i];
+    if (step.status !== 'applied') continue;
+    const label = stepLabelText(step, state.layers[i], t);
+    lines.push(step.type === 'gift' ? `• ${label}: ${t.unlockedLabel}` : `• ${label}: −${escapeDisplayMoney(Math.abs(step.delta))}`);
+  }
+  return lines.join('\n');
+}
+
+// Wire controls
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(langStorageKey, choice);
+    else localStorage.removeItem(langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+el('help').onclick = () => dialog.showModal();
+
+el('subtotalInput').oninput = () => {
+  const v = Number(el('subtotalInput').value);
+  state.subtotal = Number.isFinite(v) && v >= 0 ? Math.min(v, 1e10) : 0;
+  activePreset = '';
+  syncPresetButtons();
+  persistState();
+  renderResult();
+};
+
+for (const [id, add] of [['quickPlus100', 100], ['quickPlus500', 500], ['quickPlus1000', 1000]]) {
+  el(id).onclick = () => {
+    state.subtotal = Math.min(1e10, Math.round((state.subtotal + add) * 100) / 100);
+    el('subtotalInput').value = String(state.subtotal);
+    activePreset = '';
+    syncPresetButtons();
+    persistState();
+    renderResult();
+  };
+}
+
+for (const [id, mode] of [['taxIncludedBtn', 'included'], ['taxExcludedBtn', 'excluded'], ['taxNoneBtn', 'none']]) {
+  el(id).onclick = () => {
+    state.taxMode = mode;
+    syncInputsFromState();
+    persistState();
+    renderResult();
+  };
+}
+
+el('taxRateInput').oninput = () => {
+  const v = Number(el('taxRateInput').value);
+  state.taxRate = Number.isFinite(v) && v >= 0 ? Math.min(v, 100) : 0;
+  persistState();
+  renderResult();
+};
+
+el('thresholdBasis').onchange = () => {
+  state.thresholdBasis = el('thresholdBasis').value === 'original' ? 'original' : 'current';
+  activePreset = '';
+  syncPresetButtons();
+  persistState();
+  renderResult();
+};
+
+el('currencySelect').onchange = () => {
+  if (DiscountEngine.VALID_CURRENCIES.includes(el('currencySelect').value)) {
+    state.currency = el('currencySelect').value;
+    el('currencyPrefix').textContent = state.currency;
+    persistState();
+    renderLayers();
+    renderResult();
+  }
+};
+
+el('roundingSelect').onchange = () => {
+  if (DiscountEngine.VALID_ROUNDING.includes(el('roundingSelect').value)) {
+    state.rounding = el('roundingSelect').value;
+    persistState();
+    renderResult();
+  }
+};
+
+el('addPercent').onclick = () => addLayer('percent');
+el('addThreshold').onclick = () => addLayer('threshold');
+el('addFixed').onclick = () => addLayer('fixed');
+el('addGift').onclick = () => addLayer('gift');
+
+for (const [id, preset] of [['presetDept', 'dept'], ['presetMega', 'mega'], ['presetTaxFree', 'taxfree']]) {
+  el(id).onclick = () => {
+    const prev = JSON.stringify(state);
+    const prevPreset = activePreset;
+    state = DiscountEngine.presetState(preset, currentLang());
+    activePreset = preset;
+    syncInputsFromState();
+    persistState();
+    renderLayers();
+    renderResult();
+    showUndo(tDict().presetLoadedMsg, () => {
+      const parsed = safeParse(prev);
+      if (parsed) state = DiscountEngine.sanitizeState(parsed, currentLang());
+      activePreset = prevPreset;
+      syncInputsFromState();
+      persistState();
+      renderLayers();
+      renderResult();
+    });
+  };
+}
+
+el('applyBestOrder').onclick = () => {
+  if (!lastResult.bestOrder) return;
+  const prevOrder = state.layers.map(l => l.id);
+  const byId = new Map(state.layers.map(l => [l.id, l]));
+  const next = lastResult.bestOrder.orderIds.map(id => byId.get(id)).filter(Boolean);
+  if (next.length !== state.layers.length) return;
+  state.layers = next;
+  persistState();
+  renderLayers();
+  renderResult();
+  showToast(tDict().orderAppliedMsg);
+  showUndo(tDict().orderAppliedMsg, () => {
+    const map = new Map(state.layers.map(l => [l.id, l]));
+    state.layers = prevOrder.map(id => map.get(id)).filter(Boolean);
+    persistState();
+    renderLayers();
+    renderResult();
+  });
+};
+
+el('copySummary').onclick = async () => {
+  const ok = await copyText(buildSummaryText());
+  showToast(ok ? tDict().copiedSummary : tDict().copyFailed);
+};
+
+el('shareLink').onclick = async () => {
+  const encoded = DiscountEngine.encodeShareState(state);
+  const base = location.href.split('#')[0];
+  const url = `${base}#s=${encoded}`;
+  const ok = await copyText(url);
+  showToast(ok ? tDict().linkCopied : tDict().copyFailed);
+};
+
+el('saveScenario').onclick = () => {
+  const t = tDict();
+  const nextNum = savedList.length + 1;
+  const snapName = fmt(t.snapshotDefaultFmt, { n: nextNum });
+  savedList.unshift({
+    id: DiscountEngine.makeId('cmp'),
+    name: snapName,
+    state: JSON.parse(JSON.stringify(state)),
+    createdAt: new Date().toISOString()
+  });
+  if (savedList.length > 20) savedList.length = 20;
+  persistSaved();
+  renderSaved();
+  showToast(t.savedMsg);
+};
+
+el('clearSaved').onclick = () => {
+  const prev = [...savedList];
+  savedList = [];
+  persistSaved();
+  renderSaved();
+  showUndo(tDict().clearedSavedMsg, () => {
+    savedList = prev;
+    persistSaved();
+    renderSaved();
+  });
+};
+
+el('resetAll').onclick = () => {
+  const prev = JSON.stringify(state);
+  const prevPreset = activePreset;
+  const d = DiscountEngine.localeDefaults(currentLang());
+  state = {
+    subtotal: 0,
+    taxMode: d.taxMode,
+    taxRate: d.taxRate,
+    thresholdBasis: 'current',
+    currency: state.currency,
+    rounding: state.rounding,
+    layers: []
+  };
+  activePreset = '';
+  syncInputsFromState();
+  persistState();
+  renderLayers();
+  renderResult();
+  showUndo(tDict().clearedMsg, () => {
+    const parsed = safeParse(prev);
+    if (parsed) state = DiscountEngine.sanitizeState(parsed, currentLang());
+    activePreset = prevPreset;
+    syncInputsFromState();
+    persistState();
+    renderLayers();
+    renderResult();
+  });
+};
+
+el('exportJson').onclick = () => {
+  const payload = {
+    app: 'discount-stack',
+    version: RELEASE,
+    exportedAt: new Date().toISOString(),
+    state,
+    savedList
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.download = `discount-stack-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(tDict().exportedMsg);
+};
+
+el('importJsonBtn').onclick = () => el('importJsonFile').click();
+el('importJsonFile').onchange = async () => {
+  const file = el('importJsonFile').files?.[0];
+  el('importJsonFile').value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || typeof data !== 'object' || !data.state) throw Error('Invalid');
+    state = DiscountEngine.sanitizeState(data.state, currentLang());
+    if (Array.isArray(data.savedList)) {
+      savedList = data.savedList
+        .filter(item => item && typeof item === 'object' && item.state)
+        .slice(0, 20)
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id ? item.id.slice(0, 40) : DiscountEngine.makeId('imp' + idx),
+          name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 60) : '#' + (idx + 1),
+          state: DiscountEngine.sanitizeState(item.state, currentLang()),
+          createdAt: typeof item.createdAt === 'string' ? item.createdAt : ''
+        }));
+      persistSaved();
+    }
+    activePreset = '';
+    syncInputsFromState();
+    persistState();
+    renderLayers();
+    renderResult();
+    showToast(tDict().importedMsg);
+  } catch {
+    showToast(tDict().importFailedMsg);
+  }
+};
+
+syncInputsFromState();
+translate();
+</script>
+</body>
+</html>
