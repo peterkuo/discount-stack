@@ -1,7 +1,7 @@
 # 專案交接
 
 - **狀態**：**本機已驗收提交，待 GH 發布員單線建倉與 Pages 發布**（依「新 App 首發 GH 單線解耦」規範，本對話未執行 `gh repo create`、未等待 `gh-throttle.mjs`、未推送 GitHub、未修改公開 `webApps` 目錄）。
-- **目前版本**：`v001 · Beta`（`version.js` 為 `const RELEASE = 'v001';`，頁首顯示 `v001 · Beta`）
+- **目前版本**：`v002 · Beta`（`version.js` 為 `const RELEASE = 'v002';`，頁首顯示 `v002 · Beta`；已封存 `history/v001.html`）
 - **專案路徑**：`C:\projects\webApp\discount-stack`（獨立 Git 儲存庫，分支 `main`）
 - **預期公開目的地（待 GH 發布員執行）**：
   - GitHub 儲存庫：`peterkuo/discount-stack`（公開，分支 `main` 根目錄部署 Pages）
@@ -78,3 +78,8 @@ node tools/preview.mjs
 - **正式網址**：https://peterkuo.github.io/discount-stack/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs discount-stack --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## Wave 3 底線修繕紀錄（v002）
+- 補齊全域 `[hidden] { display: none !important; }`（R105）。
+- 修正 `zh-TW`/`zh-CN` `offFmt` 佔位符不一致（基準 `[{pct}]` 對齊，中文折數文案移至 `offFmtZhe` 並由 `app.js` 選用，保留「X 折（−Y%）」顯示）。
+- 封存 `v001`（`2db66f0`）至 `history/v001.html`，重建 `offline.html`；`verify.mjs` 19/19 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 gates PASS。

@@ -42,6 +42,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -1369,7 +1370,7 @@ SOFTWARE.</pre></details>
   </dialog>
   <div id="toast" popover="manual" role="status" aria-live="polite"></div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1582,7 +1583,8 @@ const messages = {
     "howTitle": "疊加順序說明",
     "howDesc": "折扣由上而下依序套用。點 ↑ / ↓ 調整順序，立刻比較「先折券再打折」與「先打折再折券」差多少。滿額贈預設不扣現金實付價，勾選後才計入等效折數。",
     "privacyNote": "100% 本機離線計算。金額、券額與比較紀錄絕不上傳至任何伺服器。",
-    "offFmt": "{zhe} 折（−{pct}%）",
+    "offFmt": "−{pct}%",
+    "offFmtZhe": "{zhe} 折（−{pct}%）",
     "noDiscount": "原價無折",
     "betterOrderFmt": "換個順序可再省 {gain}！",
     "giftIncludedFmt": "含贈品 {val}",
@@ -1712,7 +1714,8 @@ const messages = {
     "howTitle": "叠加顺序说明",
     "howDesc": "折扣从上到下依次计算。点击 ↑ / ↓ 调整顺序，即可对比先减券还是先打折更划算。满赠默认不扣除现金实付，勾选后计入等效折扣。",
     "privacyNote": "100% 本地离线计算。金额、券额与对比记录不会上传到任何服务器。",
-    "offFmt": "{zhe} 折（−{pct}%）",
+    "offFmt": "−{pct}%",
+    "offFmtZhe": "{zhe} 折（−{pct}%）",
     "noDiscount": "原价无折",
     "betterOrderFmt": "调整顺序可再省 {gain}！",
     "giftIncludedFmt": "含赠品 {val}",
@@ -4251,7 +4254,7 @@ function formatEffectiveLabel(res, t) {
   if (lang === 'zh-TW' || lang === 'zh-CN') {
     const zheRaw = (1 - res.effectiveSavedRatio) * 10;
     const zhe = zheRaw <= 0.01 ? '0' : (Math.abs(zheRaw - Math.round(zheRaw)) < 0.04 ? String(Math.round(zheRaw)) : zheRaw.toFixed(1));
-    return fmt(t.offFmt, { zhe, pct });
+    return fmt(t.offFmtZhe || t.offFmt, { zhe, pct });
   }
   return fmt(t.offFmt, { pct });
 }
@@ -4299,7 +4302,7 @@ function layerTypeName(type, t) {
 
 function stepLabelText(step, layer, t) {
   if (layer.label && layer.label.trim()) return layer.label.trim();
-  if (step.type === 'percent') return fmt(t.offFmt, { pct: layer.value, zhe: formatPercentZhe(layer.value).replace(' 折', '') }).replace('（）', '');
+  if (step.type === 'percent') return fmt(t.offFmtZhe || t.offFmt, { pct: layer.value, zhe: formatPercentZhe(layer.value).replace(' 折', '') }).replace('（）', '');
   if (step.type === 'threshold') {
     const base = `${t.spendLabel} ${escapeDisplayMoney(layer.threshold)} ${t.saveLabel} ${escapeDisplayMoney(layer.value)}`;
     return layer.repeat ? `${base} (${t.repeatLabel})` : base;

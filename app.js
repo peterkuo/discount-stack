@@ -112,7 +112,7 @@ function formatEffectiveLabel(res, t) {
   if (lang === 'zh-TW' || lang === 'zh-CN') {
     const zheRaw = (1 - res.effectiveSavedRatio) * 10;
     const zhe = zheRaw <= 0.01 ? '0' : (Math.abs(zheRaw - Math.round(zheRaw)) < 0.04 ? String(Math.round(zheRaw)) : zheRaw.toFixed(1));
-    return fmt(t.offFmt, { zhe, pct });
+    return fmt(t.offFmtZhe || t.offFmt, { zhe, pct });
   }
   return fmt(t.offFmt, { pct });
 }
@@ -160,7 +160,7 @@ function layerTypeName(type, t) {
 
 function stepLabelText(step, layer, t) {
   if (layer.label && layer.label.trim()) return layer.label.trim();
-  if (step.type === 'percent') return fmt(t.offFmt, { pct: layer.value, zhe: formatPercentZhe(layer.value).replace(' 折', '') }).replace('（）', '');
+  if (step.type === 'percent') return fmt(t.offFmtZhe || t.offFmt, { pct: layer.value, zhe: formatPercentZhe(layer.value).replace(' 折', '') }).replace('（）', '');
   if (step.type === 'threshold') {
     const base = `${t.spendLabel} ${escapeDisplayMoney(layer.threshold)} ${t.saveLabel} ${escapeDisplayMoney(layer.value)}`;
     return layer.repeat ? `${base} (${t.repeatLabel})` : base;
